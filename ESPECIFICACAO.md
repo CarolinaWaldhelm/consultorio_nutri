@@ -839,6 +839,12 @@ no `extensao-nutrium/README.md`):
   "Select2 não encontrado no campo"). A extensão fica com o campo cujo Select2 está visível, usa o jQuery que guarda o
   Select2 e, se nenhum guardar, imita a pessoa (mousedown no `a.select2-choice`, digita na `.select2-input`, mouseup no
   resultado). A lista aberta do Select2 3.5 **continua com a classe `select2-display-none`**: vale o que aparece na tela.
+- Versão 1.5.2: na Nutrium real, o jQuery global não guarda o Select2 e o mousedown sintético **não abriu** a lista.
+  Agora a extensão acha a instância do Select2 também pelos dados que o jQuery 2/3 grava no próprio elemento
+  (propriedade `jQuery…`), procura todos os jQuery da página, e tenta abrir de vários jeitos, um de cada vez: comando
+  `open()`, mousedown, teclado (seta para baixo com keyCode de verdade) e clique. Escolhe o resultado por
+  `highlight()` + `selectHighlighted()` quando tem a instância. O diagnóstico mostra qual jeito abriu, versões do jQuery
+  e quantos itens vieram (nunca nomes). Testada também numa imitação que ignora eventos sintéticos e esconde o jQuery.
 - **Assuntos** de cada tipo em Configurações → "📨 Envio pela Nutrium" (chave `nutrium_subjects`), com padrões:
   Questionário semanal · Lembrete: questionário semanal · Lembrete de consulta · Vamos agendar seu retorno? · Remarcar
   consulta · Sua consulta de hoje · Recomendações. O quadro mostra se a extensão está instalada neste navegador.

@@ -54,70 +54,118 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   return false;
 });
 
-/** Roda na página da Nutrium: abre o Select2 do "Enviar para", busca o nome e escolhe o resultado. Só devolve sim/não. */
+/** Roda na página da Nutrium: abre o Select2 do "Enviar para", busca o nome e escolhe o resultado. Só devolve sim/não
+ *  e um resumo técnico (sem dados do paciente) para o diagnóstico. */
 async function select2Pick(name) {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   const want = norm(name).split(' ').filter(Boolean);
   const match = (t) => { const x = norm(t); return x.includes(want[0]) && x.includes(want[want.length - 1]); };
-  const shown = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+  const shown = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none';
+  const notes = [];
   // Pode haver mais de um campo "recipient_id" na página: fica com o que tem o Select2 visível.
   const all = [...document.querySelectorAll('select[name="conversation[recipient_id]"], input[name="conversation[recipient_id]"]')];
   const boxOf = (el) => { const g = el.closest('.form-group') || el.parentElement; return g && g.querySelector('.select2-container'); };
   const el = all.find((e) => shown(boxOf(e))) || all.find((e) => boxOf(e)) || all[0];
-  const notes = [`campos: ${all.length}`];
+  notes.push(`campos: ${all.length}`);
   if (!el) return { err: 'sem campo do destinatário' };
   const box = boxOf(el);
-  // Pode haver mais de um jQuery na página: usa o que guarda o Select2 deste campo.
-  const jqs = [...new Set([window.jQuery, window.$].filter((j) => j && j.fn))];
-  const $ = jqs.find((j) => j(el).data('select2'));
-  notes.push(`jQuery: ${jqs.length}${$ ? ' (com o Select2)' : ''}`);
+  const choice = box && (box.querySelector('a.select2-choice') || box);
+  const focusser = box && box.querySelector('.select2-focusser');
+  const ownDrop = box && box.querySelector('.select2-drop');
+
+  // O Select2 guarda a si mesmo nos "dados" do jQuery. Tenta achar: pelo jQuery da página ou direto no elemento
+  // (jQuery 2/3 guarda os dados numa propriedade "jQuery123..." do próprio elemento).
+  const jqs = [];
+  try { for (const k of Object.getOwnPropertyNames(window)) { try { const v = window[k]; if (v && v.fn && v.fn.jquery && !jqs.includes(v)) jqs.push(v); } catch (_) {} } } catch (_) {}
+  let inst = null;
+  for (const j of jqs) { for (const n of [el, box, ownDrop]) { try { const d = n && j(n).data('select2'); if (d && d.open) { inst = d; break; } } catch (_) {} } if (inst) break; }
+  const expandos = [];
+  if (!inst) for (const n of [el, box, ownDrop]) {
+    if (!n) continue;
+    for (const k of Object.keys(n)) {
+      if (!/^jQuery/.test(k)) continue;
+      const v = n[k]; expandos.push(typeof v);
+      if (v && typeof v === 'object' && v.select2 && v.select2.open) { inst = v.select2; break; }
+    }
+    if (inst) break;
+  }
+  notes.push(`jQuery: ${jqs.map((j) => j.fn.jquery + (j.fn.select2 ? '+s2' : '')).join(',') || 'nenhum'}${expandos.length ? ` · dados no campo: ${expandos.join(',')}` : ''} · Select2 achado: ${inst ? 'sim' : 'não'}`);
   const done = (ok, extra) => ({ ok, err: ok ? '' : [extra, ...notes].filter(Boolean).join(' · ') });
+
   const chosenText = () => (box && box.querySelector('.select2-chosen') || {}).textContent || '';
   const isOk = () => !!el.value && match(chosenText() || '');
-  const fire = (t, type, Cls = MouseEvent, o = {}) => t.dispatchEvent(new Cls(type, { bubbles: true, cancelable: true, view: window, button: 0, ...o }));
-  // A lista aberta continua com a classe "select2-display-none": vale o que aparece na tela.
-  const drop = () => [...document.querySelectorAll('.select2-drop-active')].find(shown) || [...document.querySelectorAll('.select2-drop')].find(shown);
+  const mouse = (t, type) => t && t.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window, button: 0 }));
+  const key = (t, type, code) => {
+    if (!t) return;
+    const e = new KeyboardEvent(type, { bubbles: true, cancelable: true, key: code === 13 ? 'Enter' : code === 40 ? 'ArrowDown' : 'a' });
+    Object.defineProperty(e, 'keyCode', { get: () => code }); Object.defineProperty(e, 'which', { get: () => code });
+    t.dispatchEvent(e);
+  };
+  const drops = () => [...document.querySelectorAll('.select2-drop')].filter(shown);
+  const drop = () => drops().find((d) => d.classList.contains('select2-drop-active')) || drops()[0];
+  const isOpen = () => (inst && inst.opened && inst.opened()) || (box && box.classList.contains('select2-dropdown-open')) || !!drop();
 
-  // Abre a lista.
-  if ($) $(el).select2('open');
-  else if (box) { const c = box.querySelector('a.select2-choice') || box; fire(c, 'mousedown'); fire(c, 'mouseup'); fire(c, 'click'); }
-  await sleep(400);
-  if (!drop()) return done(false, 'a lista não abriu');
+  // Abre a lista: tenta um jeito de cada vez e anota qual funcionou.
+  const ways = [
+    ['comando', () => inst && inst.open()],
+    ['mousedown', () => mouse(choice, 'mousedown')],
+    ['teclado', () => { focusser && focusser.focus(); key(focusser, 'keydown', 40); }],
+    ['clique', () => { mouse(choice, 'mousedown'); mouse(choice, 'mouseup'); mouse(choice, 'click'); }],
+  ];
+  const tried = [];
+  for (const [label, fn] of ways) {
+    if (label === 'comando' && !inst) continue;
+    try { fn(); } catch (e) { tried.push(`${label}: erro`); continue; }
+    await sleep(350);
+    const open = isOpen();
+    tried.push(`${label}: ${open ? 'abriu' : 'não'}`);
+    if (open) break;
+  }
+  notes.push(`abrir: ${tried.join(', ')} · caixa: ${box ? box.className.replace(/\s+/g, '.') : '-'} · listas visíveis: ${drops().length}`);
+  if (!isOpen()) return done(false, 'a lista não abriu');
 
+  const searchBox = () => (inst && inst.search && inst.search[0]) || (drop() && drop().querySelector('.select2-input')) || [...document.querySelectorAll('.select2-input')].find(shown);
+  const resultItems = () => {
+    const root = (inst && inst.results && inst.results[0]) || drop() || document;
+    return [...root.querySelectorAll('.select2-result-selectable')];
+  };
   const searchFor = async (q) => {
-    const d = drop(); if (!d) return null;
-    const search = d.querySelector('.select2-input');
+    const search = searchBox();
     if (!search) return null;
     search.focus();
     search.value = q;
-    if ($) $(search).trigger('input').trigger('keyup');
-    else { fire(search, 'input', Event); fire(search, 'keydown', KeyboardEvent, { key: 'a', keyCode: 65, which: 65 }); fire(search, 'keyup', KeyboardEvent, { key: 'a', keyCode: 65, which: 65 }); }
+    if (inst && inst.search && inst.search.trigger) inst.search.trigger('input');
+    else { search.dispatchEvent(new Event('input', { bubbles: true })); key(search, 'keyup', 65); }
     for (let i = 0; i < 40; i++) { // até ~8 s esperando o servidor
       await sleep(200);
-      const dd = drop(); if (!dd) return null;
-      const li = [...dd.querySelectorAll('.select2-result-selectable')].filter((x) => match(x.textContent));
+      const li = resultItems().filter((x) => match(x.textContent));
       if (li.length) return li.find((x) => norm(x.textContent) === norm(name)) || li[0];
-      if (dd.querySelector('.select2-no-results') && i > 10) break;
+      const root = (inst && inst.results && inst.results[0]) || drop();
+      if (root && root.querySelector('.select2-no-results') && i > 10) break;
     }
     return null;
   };
   let li = await searchFor(name);
   if (!li && want.length > 2) li = await searchFor(`${want[0]} ${want[want.length - 1]}`);
   if (!li) li = await searchFor(want[0]);
-  if (!li) {
-    const n = drop() ? drop().querySelectorAll('.select2-result').length : 0;
-    if ($) $(el).select2('close');
-    return done(false, `nenhum resultado com o nome (itens na lista: ${n})`);
-  }
-  const target = li.querySelector('.select2-result-label') || li;
-  fire(target, 'mouseover'); fire(target, 'mousemove'); fire(target, 'mousedown'); fire(target, 'mouseup');
-  await sleep(500);
-  if (!isOk()) {
-    li.classList.add('select2-highlighted');
-    const s = drop() && drop().querySelector('.select2-input');
-    if (s) fire(s, 'keydown', KeyboardEvent, { key: 'Enter', keyCode: 13, which: 13 });
+  notes.push(`busca: ${searchBox() ? 'ok' : 'não achei'} · itens na lista: ${resultItems().length}`);
+  if (!li) { try { inst && inst.close(); } catch (_) {} return done(false, 'nenhum resultado com o nome'); }
+
+  // Escolhe: pelo comando do Select2, senão imitando o mouse, senão pelo Enter.
+  if (inst && inst.findHighlightableChoices && inst.selectHighlighted) {
+    try { const idx = [...inst.findHighlightableChoices()].indexOf(li); if (idx >= 0) { inst.highlight(idx); inst.selectHighlighted(); } } catch (_) {}
     await sleep(400);
   }
-  return done(isOk(), isOk() ? '' : `resultado achado, mas não ficou escolhido (valor: ${el.value ? 'sim' : 'não'})`);
+  if (!isOk()) {
+    const target = li.querySelector('.select2-result-label') || li;
+    mouse(target, 'mouseover'); mouse(target, 'mousemove'); mouse(target, 'mousedown'); mouse(target, 'mouseup');
+    await sleep(500);
+  }
+  if (!isOk()) {
+    li.classList.add('select2-highlighted');
+    key(searchBox(), 'keydown', 13);
+    await sleep(400);
+  }
+  return done(isOk(), `resultado achado, mas não ficou escolhido (valor: ${el.value ? 'sim' : 'não'})`);
 }
