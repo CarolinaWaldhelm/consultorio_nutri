@@ -102,6 +102,14 @@ function Report({ data, parts, message, brand }) {
     </header>
     ${dots}`);
   if (message) add('msg', html`<div class="rpt-message">${message}</div>`);
+  // Ordem das seções (pedido da nutricionista): composição corporal, combinados, recomendações, questionários, exames.
+  if (parts.body) {
+    add('h-body', h2(C.terra, 'Composição corporal'), { keepNext: true });
+    if (tiles.length) add('tiles', html`<div class="rpt-tiles">${tiles.map((t) => html`
+      <div class="rpt-tile"><div class="rpt-tile-label">${t.label}</div><div class="rpt-tile-value">${t.value}</div><div class="rpt-tile-sub">${t.sub}</div></div>`)}</div>`);
+    if (body.length) chartRows(body.map(({ m, points }) => ({ key: m.key, label: m.label, unit: m.unit, points })), C.green, 'bc');
+    else add('b-none', html`<p class="rpt-muted">Ainda não há medidas suficientes para os gráficos.</p>`);
+  }
   // Combinados da última consulta (campo "Combinados / Conduta" da anamnese).
   const lastCombo = [...(data.consultations || [])].sort((a, b) => b.date.localeCompare(a.date)).find((c) => c.anamnesis?.combinados?.trim());
   if (parts.combinados && lastCombo) {
@@ -118,31 +126,6 @@ function Report({ data, parts, message, brand }) {
       add('rec-t-' + r.id, html`<div class="rpt-rec-title">${r.title}</div>`, { keepNext: true });
       r.body.trim().split(/\n\s*\n/).forEach((par, k, all) => add('rec-' + r.id + '-' + k, html`<div class=${'rpt-rec-body' + (k === all.length - 1 ? ' last' : '')}>${par.trim()}</div>`));
     });
-  }
-  if (parts.body) {
-    add('h-body', h2(C.terra, 'Composição corporal'), { keepNext: true });
-    if (tiles.length) add('tiles', html`<div class="rpt-tiles">${tiles.map((t) => html`
-      <div class="rpt-tile"><div class="rpt-tile-label">${t.label}</div><div class="rpt-tile-value">${t.value}</div><div class="rpt-tile-sub">${t.sub}</div></div>`)}</div>`);
-    if (body.length) chartRows(body.map(({ m, points }) => ({ key: m.key, label: m.label, unit: m.unit, points })), C.green, 'bc');
-    else add('b-none', html`<p class="rpt-muted">Ainda não há medidas suficientes para os gráficos.</p>`);
-  }
-  if (parts.labs && labs.length > 0) {
-    add('h-labs', h2(C.blue, 'Exames laboratoriais'), { keepNext: true });
-    const cell = (x, r) => {
-      if (!r) return html`<span class="rpt-muted">—</span>`;
-      const st = x.status(r);
-      return html`<span class=${'rpt-val' + (st && st !== 'ok' ? ' out' : st === 'ok' ? ' ok' : '')}>${String(r.value).replace('.', ',')}${st === 'high' ? ' ↑' : st === 'low' ? ' ↓' : ''}</span><span class="rpt-date">${fmtDate(r.date).slice(0, 5)}/${r.date.slice(2, 4)}</span>`;
-    };
-    labs.forEach((x, i) => {
-      const prev = i ? labs[i - 1].group : null;
-      const g = x.group;
-      if (!prev || prev.key !== g.key) {
-        if (g.section && (!prev || prev.section !== g.section)) add('sec' + i, html`<tr class="rpt-group"><td colspan="4">${g.section}</td></tr>`, { row: true, keepNext: true });
-        add('grp' + i, html`<tr class=${g.section ? 'rpt-subgroup' : 'rpt-group'}><td colspan="4">${g.label}</td></tr>`, { row: true, keepNext: true });
-      }
-      add('lab' + i, html`<tr><td>${x.label} <span class="rpt-unit">${x.unit || ''}</span></td><td class="num">${cell(x, x.vals[0])}</td><td class="num">${cell(x, x.vals[1])}</td><td class="rpt-ref">${x.ref?.text || '—'}</td></tr>`, { row: true });
-    });
-    add('lab-note', html`<p class="rpt-note"><span class="rpt-val ok">verde</span> dentro da referência · <span class="rpt-val out">terracota ↑↓</span> acima ou abaixo. Referências gerais; vale sempre a do seu laudo.</p>`);
   }
   if (parts.questions && (data.responses || []).length > 0) {
     add('h-q', h2(C.mustard, 'Questionários semanais'), { keepNext: true });
@@ -205,6 +188,24 @@ function Report({ data, parts, message, brand }) {
     }
   }
 
+  if (parts.labs && labs.length > 0) {
+    add('h-labs', h2(C.blue, 'Exames laboratoriais'), { keepNext: true });
+    const cell = (x, r) => {
+      if (!r) return html`<span class="rpt-muted">—</span>`;
+      const st = x.status(r);
+      return html`<span class=${'rpt-val' + (st && st !== 'ok' ? ' out' : st === 'ok' ? ' ok' : '')}>${String(r.value).replace('.', ',')}${st === 'high' ? ' ↑' : st === 'low' ? ' ↓' : ''}</span><span class="rpt-date">${fmtDate(r.date).slice(0, 5)}/${r.date.slice(2, 4)}</span>`;
+    };
+    labs.forEach((x, i) => {
+      const prev = i ? labs[i - 1].group : null;
+      const g = x.group;
+      if (!prev || prev.key !== g.key) {
+        if (g.section && (!prev || prev.section !== g.section)) add('sec' + i, html`<tr class="rpt-group"><td colspan="4">${g.section}</td></tr>`, { row: true, keepNext: true });
+        add('grp' + i, html`<tr class=${g.section ? 'rpt-subgroup' : 'rpt-group'}><td colspan="4">${g.label}</td></tr>`, { row: true, keepNext: true });
+      }
+      add('lab' + i, html`<tr><td>${x.label} <span class="rpt-unit">${x.unit || ''}</span></td><td class="num">${cell(x, x.vals[0])}</td><td class="num">${cell(x, x.vals[1])}</td><td class="rpt-ref">${x.ref?.text || '—'}</td></tr>`, { row: true });
+    });
+    add('lab-note', html`<p class="rpt-note"><span class="rpt-val ok">verde</span> dentro da referência · <span class="rpt-val out">terracota ↑↓</span> acima ou abaixo. Referências gerais; vale sempre a do seu laudo.</p>`);
+  }
   const cols = html`<colgroup><col style="width:46%" /><col style="width:16%" /><col style="width:16%" /><col style="width:22%" /></colgroup>`;
   const thead = html`<thead><tr><th>Exame</th><th class="num">Resultado</th><th class="num">Anterior</th><th>Referência</th></tr></thead>`;
   const [pages, setPages] = useState(null);
@@ -345,10 +346,10 @@ export function ReportModal({ data, onClose }) {
         ? html`<p class="small brand-ok">✓ Logo e rodapé configurados (${brand.report_name}).</p>`
         : html`<p class="alert small">⚠️ ${!brand.report_logo && !brand.report_name ? 'Sua logo e seus dados ainda não foram salvos' : !brand.report_logo ? 'Sua logo ainda não foi salva' : 'Seu nome (rodapé) ainda não foi salvo'}.
             Vá em <a href="#/config" onClick=${onClose}>⚙️ Configurações → Relatório em PDF</a>, envie a logo, preencha os dados e clique em Salvar.</p>`)}
-      <label class="checkbox-line"><input type="checkbox" checked=${parts.combinados} disabled=${!hasCombo} onChange=${() => toggle('combinados')} /> Combinados da última consulta${hasCombo ? '' : ' (nenhum registrado)'}</label>
       <label class="checkbox-line"><input type="checkbox" checked=${parts.body} onChange=${() => toggle('body')} /> Composição corporal (peso, IMC e gráficos)</label>
-      <label class="checkbox-line"><input type="checkbox" checked=${parts.labs} onChange=${() => toggle('labs')} /> Exames laboratoriais (tabela com o último resultado e o anterior)</label>
+      <label class="checkbox-line"><input type="checkbox" checked=${parts.combinados} disabled=${!hasCombo} onChange=${() => toggle('combinados')} /> Combinados da última consulta${hasCombo ? '' : ' (nenhum registrado)'}</label>
       <label class="checkbox-line"><input type="checkbox" checked=${parts.questions} onChange=${() => toggle('questions')} /> Questionários semanais (uma resposta: a resposta completa; várias: gráficos e as respostas escritas de cada data)</label>
+      <label class="checkbox-line"><input type="checkbox" checked=${parts.labs} onChange=${() => toggle('labs')} /> Exames laboratoriais (tabela com o último resultado e o anterior)</label>
       <label class="field" style="margin-top:12px"><span class="field-label">Mensagem para o paciente (opcional)</span>
         <textarea rows="3" value=${message} onInput=${(e) => setMessage(e.target.value)} placeholder="Ex.: Parabéns pela evolução neste mês!"></textarea>
       </label>

@@ -366,6 +366,9 @@ responde com o nível e a justificativa, e a nutricionista clica no nível na te
 
 ### 3.7.1 Relatório em PDF para o paciente
 
+- **Ordem das seções** (a pedido): cabeçalho e mensagem → **Composição corporal** → **Combinados** → **Recomendações**
+  → **Questionários semanais** → **Exames laboratoriais** (por último). As opções da janela do PDF seguem a mesma ordem.
+
 - **Identidade visual** (a pedido, inspirada na logo: tons claros, verde-oliva, terracota, azul-lavanda, mostarda e
   creme): cabeçalho com a **logo**, "Relatório de acompanhamento nutricional", nome do paciente em fonte serifada,
   idade, "acompanhamento desde" e data de emissão; fileira de pontinhos nas cores da logo; mensagem em destaque;
