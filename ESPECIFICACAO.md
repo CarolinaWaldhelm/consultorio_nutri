@@ -807,6 +807,10 @@ no `extensao-nutrium/README.md`):
   **"Enviar para"** (digita o nome e clica na opção com o mesmo nome), preenche o **Assunto** e a **Mensagem** e mostra
   um aviso. **Não clica em enviar**: a nutricionista confere e envia. Se não achar o paciente, avisa para escolher à mão.
 - Não guarda senha (o login na Nutrium é feito por ela). Pedidos com mais de 2 minutos são descartados.
+- Versão 1.1: espera até 30 s a Nutrium carregar; procura o botão "Enviar mensagem" em qualquer elemento clicável;
+  funciona também em quadros internos da página (`all_frames`) e quando a aba já estava aberta na mesma página (a
+  extensão avisa a página de novo). Com a extensão, o **💬** ao lado do nome também abre o "Enviar mensagem" com o
+  paciente já escolhido (sem assunto e sem mensagem).
 - **Assuntos** de cada tipo em Configurações → "📨 Envio pela Nutrium" (chave `nutrium_subjects`), com padrões:
   Questionário semanal · Lembrete: questionário semanal · Lembrete de consulta · Vamos agendar seu retorno? · Remarcar
   consulta · Sua consulta de hoje · Recomendações. O quadro mostra se a extensão está instalada neste navegador.

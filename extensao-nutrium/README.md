@@ -13,8 +13,8 @@ Consultório Nutri → Configurações → "Envio pela Nutrium".
 2. Abra o arquivo baixado e **extraia** (botão direito → "Extrair tudo…"). Vai aparecer uma pasta
    `consultorio_nutri-main`, e dentro dela a pasta **`extensao-nutrium`**.
 3. No Chrome, digite na barra de endereço: `chrome://extensions` e aperte Enter.
-4. Ligue o **"Modo do desenvolvedor"** (chave no canto superior direito).
-5. Clique em **"Carregar sem compactação"** e escolha a pasta **`extensao-nutrium`**.
+4. Ligue o **"Modo do desenvolvedor"** / **"Modo de programador"** (chave no canto superior direito).
+5. Clique em **"Carregar sem compactação"** / **"Carregar expandida"** e escolha a pasta **`extensao-nutrium`**.
 6. Volte ao Consultório Nutri e aperte **Ctrl + Shift + R**. Em Configurações deve aparecer "✓ Extensão instalada".
 
 Não apague a pasta depois: o Chrome usa a extensão a partir dela.

@@ -119,7 +119,9 @@ export function CopyName({ name, nutrium = true }) {
   async function openNutrium(e) {
     e.preventDefault(); e.stopPropagation();
     const copying = copyName(name); // começa a copiar antes de trocar de aba
-    window.open(NUTRIUM_CONVERSATIONS, 'nutrium');
+    // Com a extensão instalada, ela abre o "Enviar mensagem" já com o paciente escolhido.
+    if (document.documentElement.dataset.cnNutriumExt) window.postMessage({ source: 'consultorio-nutri', type: 'nutrium-send', name, subject: '', text: '' }, location.origin);
+    else window.open(NUTRIUM_CONVERSATIONS, 'nutrium');
     await copying;
     flash('nutrium');
   }
