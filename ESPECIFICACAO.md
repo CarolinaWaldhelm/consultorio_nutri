@@ -772,7 +772,9 @@ para copiar e colar para o paciente. Tabela `recommendations` (título, categori
   aberto, a lateral continua visível** (220 px, letra um pouco menor) e a página usa a largura toda; só em telas
   estreitas (até 1150 px) ela some. No celular, vai para baixo.
 - **As ligadas entram no PDF** automaticamente (seção "Recomendações", logo depois dos Combinados; sem opção na janela
-  do PDF): título e texto, em parágrafos (texto longo continua na folha seguinte).
+  do PDF), **separadas pela categoria** definida na aba Recomendações (faixa com o nome da categoria, ex.:
+  "Doenças/Condições", "Sono"; sem categoria = "Outras"): título e texto, em parágrafos (texto longo continua na
+  folha seguinte).
 
 ## Condutas (menu de cima: "Condutas")
 

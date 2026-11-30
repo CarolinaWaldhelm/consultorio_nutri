@@ -122,7 +122,11 @@ function Report({ data, parts, message, brand }) {
   if (chosenRecs.length) {
     add('h-recs', h2(C.blue, 'Recomendações'), { keepNext: true });
     // Título + parágrafos em blocos separados: um texto longo pode continuar na folha seguinte sem ser cortado.
-    chosenRecs.forEach((r) => {
+    // Separadas pela categoria que ela definiu na aba Recomendações (ex.: Doenças/Condições, Sono, Suplementação).
+    chosenRecs.forEach((r, i) => {
+      if (i === 0 || (chosenRecs[i - 1].category || '') !== (r.category || '')) {
+        add('rec-cat-' + r.id, html`<div class="rpt-rec-cat">${r.category || 'Outras'}</div>`, { keepNext: true });
+      }
       add('rec-t-' + r.id, html`<div class="rpt-rec-title">${r.title}</div>`, { keepNext: true });
       r.body.trim().split(/\n\s*\n/).forEach((par, k, all) => add('rec-' + r.id + '-' + k, html`<div class=${'rpt-rec-body' + (k === all.length - 1 ? ' last' : '')}>${par.trim()}</div>`));
     });

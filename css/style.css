@@ -629,3 +629,5 @@ body.drawer-open .prec-item { font-size: .82rem; }
 
 .rec-switch { display: inline-flex; align-items: center; gap: 6px; font-size: .82rem; color: var(--primary-dark); cursor: pointer; margin-right: 4px; min-width: 78px; }
 .rec-switch.off { color: var(--muted); }
+
+.rpt-rec-cat { background: var(--rcream); color: var(--rv); font-weight: 600; font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; padding: 6px 10px; border-radius: 6px; margin-top: 10px; }
