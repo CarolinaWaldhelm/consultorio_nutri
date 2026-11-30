@@ -97,15 +97,36 @@ export function usePaged(items, resetKey) {
 }
 
 /** Botãozinho ao lado do nome: copia o nome do paciente (para colar na busca da Nutrium). */
-export function CopyName({ name }) {
-  const [ok, setOk] = useState(false);
+export const NUTRIUM_CONVERSATIONS = 'https://app.nutrium.com/professionals/conversations';
+
+/** Copia o nome; se o navegador não deixar, mostra numa caixinha. */
+function copyName(name) {
+  return navigator.clipboard.writeText(name).catch(() => window.prompt('Copie o nome (Ctrl+C):', name));
+}
+
+/**
+ * Ao lado do nome do paciente: ⧉ copia o nome; 💬 copia o nome e abre (ou volta para) a aba de conversas da Nutrium,
+ * sempre a mesma aba — aí é só colar o nome na busca da Nutrium.
+ */
+export function CopyName({ name, nutrium = true }) {
+  const [ok, setOk] = useState(null);
+  const flash = (k) => { setOk(k); setTimeout(() => setOk(null), 1500); };
   async function copy(e) {
     e.preventDefault(); e.stopPropagation();
-    try { await navigator.clipboard.writeText(name); } catch { window.prompt('Copie o nome (Ctrl+C):', name); }
-    setOk(true);
-    setTimeout(() => setOk(false), 1500);
+    await copyName(name);
+    flash('copy');
   }
-  return html`<button type="button" class=${'copy-name' + (ok ? ' ok' : '')} title=${'Copiar o nome: ' + name} aria-label=${'Copiar o nome de ' + name} onClick=${copy}>${ok ? '✓ copiado' : '⧉'}</button>`;
+  async function openNutrium(e) {
+    e.preventDefault(); e.stopPropagation();
+    const copying = copyName(name); // começa a copiar antes de trocar de aba
+    window.open(NUTRIUM_CONVERSATIONS, 'nutrium');
+    await copying;
+    flash('nutrium');
+  }
+  return html`<span class="name-tools">
+    <button type="button" class=${'copy-name' + (ok === 'copy' ? ' ok' : '')} title=${'Copiar o nome: ' + name} aria-label=${'Copiar o nome de ' + name} onClick=${copy}>${ok === 'copy' ? '✓ copiado' : '⧉'}</button>
+    ${nutrium && html`<button type="button" class=${'copy-name' + (ok === 'nutrium' ? ' ok' : '')} title=${'Copiar o nome e abrir as conversas da Nutrium (é só colar o nome na busca de lá)'} aria-label=${'Abrir a Nutrium para ' + name} onClick=${openNutrium}>${ok === 'nutrium' ? '✓ nome copiado' : '💬'}</button>`}
+  </span>`;
 }
 
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];

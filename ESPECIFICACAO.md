@@ -745,6 +745,11 @@ Recomendações · Condutas · Importar Nutrium · ⚙️ Configurações. O lin
 
 ## Copiar o nome do paciente
 
+Ao lado do **⧉** há o botão **💬**: copia o nome e abre (ou volta para) a aba de conversas da Nutrium
+(`https://app.nutrium.com/professionals/conversations`, sempre a mesma aba, de nome "nutrium"); lá ela cola o nome na
+busca. A Nutrium não tem endereço próprio para a conversa de cada paciente nem API para enviar mensagens; uma extensão
+do Chrome que deixe a mensagem escrita na caixa do chat (ela aperta Enter) é o próximo passo possível, se ela quiser.
+
 Ao lado do nome do paciente, um botãozinho **⧉** copia o nome (mostra "✓ copiado"), para colar na busca da Nutrium
 sem digitar. Aparece em: **título da ficha do paciente**, **janelinha do paciente no calendário**, Sem retorno há mais de 50 dias (e Pacientes perdidos), Lembretes de consulta (lista de envio,
 já enviados, sem telefone e Consultas de hoje) e Questionários (envios de hoje, lembretes, sem telefone, não
