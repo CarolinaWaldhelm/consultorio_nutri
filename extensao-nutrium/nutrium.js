@@ -93,7 +93,53 @@ function typeInto(el, value) {
 const nameMatch = (t, want) => { const x = norm(t); return x.includes(want[0]) && x.includes(want[want.length - 1]); };
 const OPTION_SEL = '[role=option], li, [class*=option], [class*=item], [class*=result], [class*=dropdown] div, [class*=menu] div';
 
+/**
+ * "Enviar para" da Nutrium = Select2 (v3) sobre um <select name="conversation[recipient_id]"> escondido.
+ * 1º jeito: escolher direto no <select> escondido e avisar (evento "change"); o Select2 atualiza o campo visível.
+ * 2º jeito: abrir o Select2 ("a.select2-choice"), digitar na busca dele e clicar no resultado.
+ */
+async function pickSelect2(name) {
+  const want = norm(name).split(' ').filter(Boolean);
+  const modal = findModal();
+  const sel = modal && (modal.querySelector('select[name*="recipient"]') || [...modal.querySelectorAll('select')].find((x) => x.closest('.recipient-select')));
+  if (!sel) { info.select2 = 'sem <select> do destinatário'; return null; }
+  const shownName = () => norm(sel.closest('.recipient-select, .form-group')?.querySelector('.select2-chosen')?.innerText || '');
+  const isChosen = () => !!sel.value && (want.every((w) => shownName().includes(w)) || nameMatch(sel.options[sel.selectedIndex]?.textContent || '', want));
+  const opts = [...sel.options].filter((o) => o.value && nameMatch(o.textContent, want));
+  const exact = opts.find((o) => norm(o.textContent) === norm(name)) || opts.sort((x, y) => x.textContent.length - y.textContent.length)[0];
+  info.select2 = `<select> com ${sel.options.length} opções; com o nome: ${opts.length}`;
+  if (exact) {
+    sel.value = exact.value;
+    exact.selected = true;
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    await sleep(500);
+    if (isChosen()) { info.select2 += ' · escolhido pelo <select>'; return true; }
+  }
+  // 2º jeito: pela própria lista do Select2.
+  const choice = sel.closest('.recipient-select, .form-group')?.querySelector('a.select2-choice, .select2-choice');
+  if (!choice) return isChosen();
+  for (const t of ['mousedown', 'mouseup', 'click']) choice.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window, button: 0 }));
+  await sleep(400);
+  const search = [...document.querySelectorAll('.select2-drop-active .select2-input, .select2-input')].find(visible);
+  if (search) {
+    search.focus();
+    setValue(search, name);
+    for (const t of ['keydown', 'keyup']) search.dispatchEvent(new KeyboardEvent(t, { bubbles: true, key: 'a', keyCode: 65 }));
+  }
+  const li = await waitFor(() => [...document.querySelectorAll('.select2-drop-active .select2-result-selectable, .select2-results .select2-result-selectable')]
+    .filter(visible).find((x) => nameMatch(x.textContent, want)), 8000);
+  info.select2 += ` · busca do Select2: ${search ? 'ok' : 'não achei'}; resultado com o nome: ${li ? 'sim' : 'não'}`;
+  if (li) {
+    const target = li.querySelector('.select2-result-label') || li;
+    for (const t of ['mouseover', 'mousemove', 'mousedown', 'mouseup', 'click']) target.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window, button: 0 }));
+    await sleep(600);
+  }
+  return isChosen();
+}
+
 async function pickPatient(name) {
+  const viaSelect2 = await pickSelect2(name);
+  if (viaSelect2 !== null) { info.picked = viaSelect2 ? 'sim (Select2)' : 'não (Select2)'; return viaSelect2; }
   const want = norm(name).split(' ').filter(Boolean);
   const modal = findModal();
   const ctrl = fieldNear(modal, /^Enviar para$/i, 'input:not([type=hidden]), [role=combobox], select, [class*=select], [class*=multiselect], [class*=dropdown]');
@@ -112,7 +158,7 @@ async function pickPatient(name) {
   const active = document.activeElement;
   const input = (active && active.tagName === 'INPUT' && findModal()?.contains(active)) ? active
     : (ctrl.tagName === 'INPUT' ? ctrl : ctrl.querySelector('input'))
-      || [...document.querySelectorAll('input')].find((i) => visible(i) && !before.has(i) && i !== active && /buscar|pesquis|search|nome|escreva/i.test(i.placeholder || ''));
+      || [...document.querySelectorAll('input')].find((i) => visible(i) && !before.has(i) && i !== active && !i.name && /buscar|pesquis|search|nome/i.test(i.placeholder || ''));
   info.input = input ? describe(input) : '(sem campo de digitar)';
   if (input) typeInto(input, name);
   const opt = await waitFor(() => [...document.querySelectorAll(OPTION_SEL)]

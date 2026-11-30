@@ -825,6 +825,11 @@ no `extensao-nutrium/README.md`):
 - Versão 1.3.1: a conferência do paciente só vale com a lista **fechada** e o nome visível no campo (antes, o nome na
   própria lista aberta enganava a conferência); se o clique na opção não escolher, tenta pelo **teclado** (seta para
   baixo + Enter); o aviso "Pronto" também tem o botão "ℹ️ informações" (diagnóstico).
+- Versão 1.4: o "Enviar para" da Nutrium é um **Select2 3.x** sobre `<select name="conversation[recipient_id]">`
+  escondido (descoberto pelo diagnóstico). A extensão escolhe a opção com o nome do paciente **direto nesse `<select>`**
+  (preferindo o nome exato) e dispara "change", e o Select2 atualiza o campo visível; se não bastar, abre o Select2
+  (`a.select2-choice`), digita na busca (`.select2-input`) e clica no resultado (`.select2-result-selectable`). Testada
+  com o Select2 3.5.4 de verdade.
 - **Assuntos** de cada tipo em Configurações → "📨 Envio pela Nutrium" (chave `nutrium_subjects`), com padrões:
   Questionário semanal · Lembrete: questionário semanal · Lembrete de consulta · Vamos agendar seu retorno? · Remarcar
   consulta · Sua consulta de hoje · Recomendações. O quadro mostra se a extensão está instalada neste navegador.
