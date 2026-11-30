@@ -63,33 +63,37 @@ async function select2Pick(name) {
   const match = (t) => { const x = norm(t); return x.includes(want[0]) && x.includes(want[want.length - 1]); };
   const shown = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none';
   const notes = [];
-  // Pode haver mais de um campo "recipient_id" na página: fica com o que tem o Select2 visível.
-  const all = [...document.querySelectorAll('select[name="conversation[recipient_id]"], input[name="conversation[recipient_id]"]')];
-  const boxOf = (el) => { const g = el.closest('.form-group') || el.parentElement; return g && g.querySelector('.select2-container'); };
-  const el = all.find((e) => shown(boxOf(e))) || all.find((e) => boxOf(e)) || all[0];
-  notes.push(`campos: ${all.length}`);
-  if (!el) return { err: 'sem campo do destinatário' };
-  const box = boxOf(el);
+  // A Nutrium monta o Select2 do "Enviar para" um pouco depois de a janela abrir (e pode até trocar o campo):
+  // procura de novo a cada 200 ms, por até ~8 s, até o campo ter o Select2 pronto.
+  const boxOf = (e) => { const g = e.closest('.form-group') || e.parentElement; return g && g.querySelector('.select2-container'); };
+  const jqs = [];
+  const findJq = () => { try { for (const k of Object.getOwnPropertyNames(window)) { try { const v = window[k]; if (v && v.fn && v.fn.jquery && !jqs.includes(v)) jqs.push(v); } catch (_) {} } } catch (_) {} };
+  const instOf = (nodes) => {
+    for (const j of jqs) for (const n of nodes) { try { const d = n && j(n).data('select2'); if (d && d.open) return d; } catch (_) {} }
+    for (const n of nodes) {
+      if (!n) continue;
+      for (const k of Object.keys(n)) { if (!/^jQuery/.test(k)) continue; const v = n[k]; if (v && typeof v === 'object' && v.select2 && v.select2.open) return v.select2; }
+    }
+    return null;
+  };
+  let all = [], el = null, box = null, ownDrop = null, inst = null, waited = 0;
+  for (; waited < 40; waited++) {
+    if (waited % 5 === 0) findJq();
+    all = [...document.querySelectorAll('select[name="conversation[recipient_id]"], input[name="conversation[recipient_id]"]')];
+    el = all.find((e) => shown(boxOf(e))) || all.find((e) => boxOf(e)) || all[0] || null;
+    box = el && boxOf(el);
+    ownDrop = box && box.querySelector('.select2-drop');
+    inst = el && instOf([el, box, ownDrop]);
+    if (box && inst && shown(box)) break;
+    if (box && shown(box) && waited >= 15) break; // tem a caixa mas não achou a instância: segue imitando a pessoa
+    await sleep(200);
+  }
+  const expandos = [];
+  for (const n of [el, box, ownDrop]) if (n) for (const k of Object.keys(n)) if (/^jQuery/.test(k)) expandos.push(typeof n[k]);
+  notes.push(`campos: ${all.length} · esperou: ${(waited * 0.2).toFixed(1)} s`);
+  if (!el) return { err: ['sem campo do destinatário', ...notes].join(' · ') };
   const choice = box && (box.querySelector('a.select2-choice') || box);
   const focusser = box && box.querySelector('.select2-focusser');
-  const ownDrop = box && box.querySelector('.select2-drop');
-
-  // O Select2 guarda a si mesmo nos "dados" do jQuery. Tenta achar: pelo jQuery da página ou direto no elemento
-  // (jQuery 2/3 guarda os dados numa propriedade "jQuery123..." do próprio elemento).
-  const jqs = [];
-  try { for (const k of Object.getOwnPropertyNames(window)) { try { const v = window[k]; if (v && v.fn && v.fn.jquery && !jqs.includes(v)) jqs.push(v); } catch (_) {} } } catch (_) {}
-  let inst = null;
-  for (const j of jqs) { for (const n of [el, box, ownDrop]) { try { const d = n && j(n).data('select2'); if (d && d.open) { inst = d; break; } } catch (_) {} } if (inst) break; }
-  const expandos = [];
-  if (!inst) for (const n of [el, box, ownDrop]) {
-    if (!n) continue;
-    for (const k of Object.keys(n)) {
-      if (!/^jQuery/.test(k)) continue;
-      const v = n[k]; expandos.push(typeof v);
-      if (v && typeof v === 'object' && v.select2 && v.select2.open) { inst = v.select2; break; }
-    }
-    if (inst) break;
-  }
   notes.push(`jQuery: ${jqs.map((j) => j.fn.jquery + (j.fn.select2 ? '+s2' : '')).join(',') || 'nenhum'}${expandos.length ? ` · dados no campo: ${expandos.join(',')}` : ''} · Select2 achado: ${inst ? 'sim' : 'não'}`);
   const done = (ok, extra) => ({ ok, err: ok ? '' : [extra, ...notes].filter(Boolean).join(' · ') });
 

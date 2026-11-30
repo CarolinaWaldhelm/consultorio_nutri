@@ -845,6 +845,10 @@ no `extensao-nutrium/README.md`):
   `open()`, mousedown, teclado (seta para baixo com keyCode de verdade) e clique. Escolhe o resultado por
   `highlight()` + `selectHighlighted()` quando tem a instância. O diagnóstico mostra qual jeito abriu, versões do jQuery
   e quantos itens vieram (nunca nomes). Testada também numa imitação que ignora eventos sintéticos e esconde o jQuery.
+- Versão 1.5.3: o diagnóstico real mostrou o jQuery 3.7 com Select2 na página, mas o campo **ainda sem o Select2 montado**
+  na hora ("caixa: -"): a Nutrium monta o "Enviar para" depois de abrir a janela. A extensão agora procura de novo a
+  cada 200 ms, por até ~8 s, até achar a caixa do Select2 visível e a instância (ou, depois de 3 s com a caixa, segue
+  imitando a pessoa). Testada numa imitação que monta o Select2 2,5 s depois de abrir a janela.
 - **Assuntos** de cada tipo em Configurações → "📨 Envio pela Nutrium" (chave `nutrium_subjects`), com padrões:
   Questionário semanal · Lembrete: questionário semanal · Lembrete de consulta · Vamos agendar seu retorno? · Remarcar
   consulta · Sua consulta de hoje · Recomendações. O quadro mostra se a extensão está instalada neste navegador.
