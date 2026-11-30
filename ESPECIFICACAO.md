@@ -817,6 +817,11 @@ no `extensao-nutrium/README.md`):
   nenhum texto de paciente, para ajustar a extensão à tela real da Nutrium.
 - Versão 1.2.1: o botão real da Nutrium é um `div.nds-btn-primary-blue` com ícone de seta cujo nome fica grudado no
   texto ("Enviar mensagemarrow_forward"); a busca passou a aceitar isso.
+- Versão 1.3: espera o quadro terminar de abrir; escreve como se fosse digitado (`insertText`) e **confere se o
+  assunto e a mensagem continuaram lá** (até 5 tentativas, a Nutrium pode limpar o quadro ao abrir); o paciente é
+  escolhido **só entre os itens que aparecem ao digitar** no "Enviar para" (ignora o mesmo nome na lista de conversas
+  atrás do quadro) e confere se o nome ficou no campo; só diz "Pronto" se tudo ficou certo, senão mostra o que falta e o
+  botão de diagnóstico (com o resultado de cada etapa).
 - **Assuntos** de cada tipo em Configurações → "📨 Envio pela Nutrium" (chave `nutrium_subjects`), com padrões:
   Questionário semanal · Lembrete: questionário semanal · Lembrete de consulta · Vamos agendar seu retorno? · Remarcar
   consulta · Sua consulta de hoje · Recomendações. O quadro mostra se a extensão está instalada neste navegador.

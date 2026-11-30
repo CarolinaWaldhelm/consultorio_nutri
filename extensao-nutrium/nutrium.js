@@ -79,46 +79,100 @@ function fieldNear(root, labelRe, selector) {
   return null;
 }
 
+// O que aconteceu em cada etapa (vai no "Copiar informações para o Claude").
+const info = {};
+
+/** Escreve como se fosse digitado (funciona com qualquer framework); se não pegar, usa o jeito direto. */
+function typeInto(el, value) {
+  el.focus();
+  try { el.select?.(); } catch { /* alguns campos não deixam */ }
+  const ok = document.execCommand && document.execCommand('insertText', false, value);
+  if (!ok || el.value !== value) setValue(el, value);
+}
+
+const nameMatch = (t, want) => { const x = norm(t); return x.includes(want[0]) && x.includes(want[want.length - 1]); };
+const OPTION_SEL = '[role=option], li, [class*=option], [class*=item], [class*=result], [class*=dropdown] div, [class*=menu] div';
+
+async function pickPatient(name) {
+  const want = norm(name).split(' ').filter(Boolean);
+  const modal = findModal();
+  const ctrl = fieldNear(modal, /^Enviar para$/i, 'input:not([type=hidden]), [role=combobox], select, [class*=select], [class*=multiselect], [class*=dropdown]');
+  info.ctrl = ctrl ? chain(ctrl, 3) : '(não achei o campo)';
+  if (!ctrl) return false;
+  // Lista nativa (<select>): escolhe a opção com o nome.
+  if (ctrl.tagName === 'SELECT') {
+    const o = [...ctrl.options].find((x) => nameMatch(x.textContent, want));
+    if (o) { ctrl.value = o.value; ctrl.dispatchEvent(new Event('change', { bubbles: true })); }
+    return !!o;
+  }
+  // O nome também aparece na lista de conversas atrás do quadro: essas não contam.
+  const before = new Set([...document.querySelectorAll(OPTION_SEL)].filter((o) => visible(o) && nameMatch(o.textContent, want)));
+  press(ctrl); ctrl.click();
+  await sleep(400);
+  const active = document.activeElement;
+  const input = (active && active.tagName === 'INPUT' && findModal()?.contains(active)) ? active
+    : (ctrl.tagName === 'INPUT' ? ctrl : ctrl.querySelector('input'))
+      || [...document.querySelectorAll('input')].find((i) => visible(i) && !before.has(i) && i !== active && /buscar|pesquis|search|nome|escreva/i.test(i.placeholder || ''));
+  info.input = input ? describe(input) : '(sem campo de digitar)';
+  if (input) typeInto(input, name);
+  const opt = await waitFor(() => [...document.querySelectorAll(OPTION_SEL)]
+    .filter((o) => visible(o) && !before.has(o) && o.children.length < 10 && nameMatch(o.textContent, want) && !(input && (o === input || o.contains(input))))
+    .sort((x, y) => x.textContent.length - y.textContent.length)[0], 8000);
+  const shown = [...document.querySelectorAll(OPTION_SEL)].filter((o) => visible(o) && !before.has(o) && !findModal()?.contains(o)).slice(0, 5);
+  info.options = opt ? chain(opt, 3) : `(nenhuma opção com o nome; itens novos na tela: ${shown.map((o) => describe(o)).join(' | ') || 'nenhum'})`;
+  if (!opt) return false;
+  press(opt); opt.click();
+  await sleep(600);
+  // Confere: o nome tem que aparecer no campo "Enviar para".
+  const now = fieldNear(findModal(), /^Enviar para$/i, 'input:not([type=hidden]), [role=combobox], select, [class*=select], [class*=multiselect], [class*=dropdown]');
+  const okPick = !!now && (nameMatch(now.textContent, want) || nameMatch(now.value || '', want) || nameMatch(now.parentElement?.textContent || '', want));
+  info.picked = okPick;
+  return okPick;
+}
+
+/** Preenche assunto e mensagem e confere se continuaram lá (a Nutrium pode limpar o quadro logo depois de abrir). */
+async function fillTexts(p) {
+  for (let k = 0; k < 5; k++) {
+    const m = findModal();
+    if (!m) return false;
+    const subj = fieldNear(m, /^Assunto$/i, 'input:not([type=hidden]):not([type=checkbox]):not([type=radio])');
+    const msg = fieldNear(m, /^Mensagem$/i, 'textarea') || m.querySelector('textarea');
+    if (subj && p.subject && subj.value !== p.subject) typeInto(subj, p.subject);
+    if (msg && p.text && msg.value !== p.text) typeInto(msg, p.text);
+    await sleep(700);
+    const m2 = findModal();
+    const s2 = m2 && fieldNear(m2, /^Assunto$/i, 'input:not([type=hidden]):not([type=checkbox]):not([type=radio])');
+    const t2 = m2 && (fieldNear(m2, /^Mensagem$/i, 'textarea') || m2.querySelector('textarea'));
+    info.subject = s2 ? describe(s2) + (p.subject ? (s2.value === p.subject ? ' ✓' : ' ✗') : '') : '(sem campo Assunto)';
+    info.message = t2 ? describe(t2) + (p.text ? (t2.value === p.text ? ' ✓' : ' ✗') : '') : '(sem campo Mensagem)';
+    if ((!p.subject || (s2 && s2.value === p.subject)) && (!p.text || (t2 && t2.value === p.text))) return true;
+  }
+  return false;
+}
+
 async function fill(p, open) {
   toast('Consultório Nutri · 2/4: abrindo o “Enviar mensagem”…', false, true);
   press(open);
   if (!(await waitFor(findModal, 3000))) { open.click(); }
   if (!(await waitFor(findModal, 3000)) && open.parentElement) { press(open.parentElement); open.parentElement.click(); }
-  const modal = await waitFor(findModal, 10000);
-  if (!modal) throw new Error('quadro "Enviar mensagem" não abriu');
+  if (!(await waitFor(findModal, 10000))) throw new Error('quadro "Enviar mensagem" não abriu');
+  await sleep(900); // espera o quadro terminar de abrir (a Nutrium monta o quadro em etapas)
 
-  // 1. Paciente ("Enviar para"): abre a lista, digita o nome e escolhe a opção com esse nome.
   toast('Consultório Nutri · 3/4: escolhendo o paciente…', false, true);
-  let picked = false;
-  if (p.name) {
-    const ctrl = fieldNear(modal, /^Enviar para$/i, 'input:not([type=hidden]), [role=combobox], select, [class*=select], [class*=multiselect]');
-    if (ctrl) {
-      press(ctrl);
-      await sleep(250);
-      const input = (document.activeElement && document.activeElement.tagName === 'INPUT' && modal.contains(document.activeElement))
-        ? document.activeElement
-        : (ctrl.tagName === 'INPUT' ? ctrl : ctrl.querySelector('input'));
-      if (input) {
-        input.focus();
-        setValue(input, p.name);
-        input.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: 'a' }));
-      }
-      const want = norm(p.name).split(' ');
-      const opt = await waitFor(() => [...document.querySelectorAll('[role=option], li, [class*=option], [class*=item]')]
-        .filter((o) => visible(o) && o.children.length < 8)
-        .find((o) => { const t = norm(o.textContent); return t.includes(want[0]) && t.includes(want[want.length - 1]); }), 6000);
-      if (opt) { press(opt); picked = true; await sleep(300); }
-    }
-  }
-  // 2. Assunto e 3. Mensagem.
+  const picked = p.name ? await pickPatient(p.name) : false;
+
   toast('Consultório Nutri · 4/4: preenchendo assunto e mensagem…', false, true);
-  const subject = fieldNear(modal, /^Assunto$/i, 'input:not([type=hidden]):not([type=checkbox]):not([type=radio])');
-  if (subject && p.subject) setValue(subject, p.subject);
-  const msg = fieldNear(modal, /^Mensagem$/i, 'textarea') || modal.querySelector('textarea');
-  if (msg && p.text) { setValue(msg, p.text); msg.focus(); }
-  toast(!p.text ? (picked ? 'Paciente escolhido. Escreva ou cole a mensagem e clique em “Enviar mensagem”.' : `Escolha o paciente em “Enviar para”: ${p.name}.`) : picked
-    ? 'Pronto: confira o paciente, o assunto e a mensagem e clique em “Enviar mensagem”.'
-    : `Assunto e mensagem preenchidos. Escolha o paciente em “Enviar para”: ${p.name}.`, !picked);
+  const texts = await fillTexts(p);
+  findModal() && (fieldNear(findModal(), /^Mensagem$/i, 'textarea') || findModal().querySelector('textarea'))?.focus();
+
+  const problems = [];
+  if (p.name && !picked) problems.push(`escolha o paciente em “Enviar para”: ${p.name}`);
+  if ((p.subject || p.text) && !texts) problems.push('o assunto/mensagem não ficou gravado: cole a mensagem com Ctrl+V');
+  if (!problems.length) {
+    toast(p.text ? 'Pronto: confira o paciente, o assunto e a mensagem e clique em “Enviar mensagem”.' : 'Paciente escolhido. Escreva ou cole a mensagem e clique em “Enviar mensagem”.');
+  } else {
+    failToast(problems.join('; '));
+  }
 }
 
 /** Aviso de erro com o botão que copia a estrutura técnica da tela (sem textos de pacientes) para ajustar a extensão. */
@@ -148,6 +202,7 @@ function diagnostics(reason, openBtn) {
   lines.push('Botões "Enviar mensagem": ' + (cands.length ? '' : 'nenhum'));
   cands.forEach((c) => lines.push('  ' + chain(c)));
   if (openBtn) lines.push('Clicado: ' + chain(openBtn));
+  Object.entries(info).forEach(([k, v]) => lines.push(`etapa ${k}: ${v}`));
   const frames = document.querySelectorAll('iframe').length;
   lines.push(`iframes na página: ${frames} · quadro aberto: ${findModal() ? 'sim' : 'não'}`);
   const dlg = findModal() || document.querySelector('[role=dialog], .modal, [class*=modal], [class*=dialog]');
