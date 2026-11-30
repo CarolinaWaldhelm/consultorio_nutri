@@ -3,7 +3,7 @@ import { supabase, run } from '../lib/db.js';
 import { norm, fmtDate, fmtShort, daysAgoLabel, daysBetween, todayISO, onlyDigits, unique } from '../lib/util.js';
 import { loadAgenda, consultationEvents, matchEvent, windowDays } from '../lib/agenda.js';
 import { planSends, consultSoonIds, DEFAULT_FREQUENCY, DEFAULT_START_DATE, DEFAULT_RETURN_MESSAGE, fillReturnMessage, DEFAULT_RECENT_RETURN_MESSAGE, RECENT_RETURN_DAYS, whatsappUrl, whatsappNumber } from '../lib/questionnaires.js';
-import { copyText } from '../lib/prompts.js';
+import { deliverNutrium } from '../lib/nutriumext.js';
 import { BACKUP_EVERY_DAYS } from '../lib/backup.js';
 import { ACTIVE_DAYS, isLost } from '../lib/nutrium.js';
 import { Modal, Field, ErrorBox, Loading, go, usePaged, CopyName } from './common.js';
@@ -192,7 +192,7 @@ export function Home() {
     const text = fillReturnMessage(template, p.name, days);
     if (via === 'whatsapp') {
       window.open(whatsappUrl(p.phone, text), '_blank');
-    } else if (await copyText(text)) {
+    } else if (await deliverNutrium({ name: p.name, kind: 'retorno', text }).then(() => true)) {
       setCopiedFor(p.id);
       setTimeout(() => setCopiedFor((x) => (x === p.id ? null : x)), 4000);
     } else {

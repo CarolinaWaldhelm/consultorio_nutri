@@ -3,9 +3,9 @@
 import { html, useState, useMemo } from '../lib/preact.js';
 import { supabase, run } from '../lib/db.js';
 import { norm } from '../lib/util.js';
-import { copyOrShow } from '../lib/prompts.js';
+import { deliverNutrium } from '../lib/nutriumext.js';
 
-export function PatientRecs({ patientId, recs, selected, onChange }) {
+export function PatientRecs({ patientId, patientName = '', recs, selected, onChange }) {
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
@@ -36,7 +36,7 @@ export function PatientRecs({ patientId, recs, selected, onChange }) {
   }
   async function copyAll() {
     const chosen = recs.filter((r) => on.has(r.id));
-    await copyOrShow(chosen.map((r) => `*${r.title}*\n${r.body}`).join('\n\n'));
+    await deliverNutrium({ name: patientName, kind: 'recomendacoes', text: chosen.map((r) => `*${r.title}*\n${r.body}`).join('\n\n') });
     setCopied('all');
     setTimeout(() => setCopied(null), 2500);
   }

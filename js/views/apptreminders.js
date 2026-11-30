@@ -8,7 +8,7 @@ import { apptReminderList, fillApptMessage, whatsappUrl, whatsappNumber, newToke
 import { RESPONSE_LABEL, prefsText, attendanceOf, STATUS_LABEL, CANCEL_REASONS, lateAfterConfirm } from '../lib/appointments.js';
 import { syncSnapshot, cancelledEvents } from '../lib/snapshot.js';
 import { ErrorBox, Loading, CopyName } from './common.js';
-import { copyOrShow } from '../lib/prompts.js';
+import { deliverNutrium } from '../lib/nutriumext.js';
 
 const WEEKDAY = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 function plusDays(iso, n) { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
@@ -74,7 +74,7 @@ export function ApptRemindersTab({ data, reload }) {
     const token = newToken();
     const text = fillApptMessage(template, { name: ev.patient.name, date: ev.start, time: ev.time, link: ev.meet, confirm: confirmLink(token) }, today);
     const win = via === 'whatsapp' ? window.open('', '_blank') : null;
-    if (via === 'copy') await copyOrShow(text);
+    if (via === 'copy') await deliverNutrium({ name: ev.patient.name, kind: 'consulta_lembrete', text });
     try {
       await run(supabase.from('appointment_reminders').insert({ patient_id: ev.patient.id, event_key: ev.key, event_date: ev.start, event_time: ev.time || null, token }));
       if (via === 'whatsapp') {
@@ -91,7 +91,7 @@ export function ApptRemindersTab({ data, reload }) {
   }
   const [copiedKey, setCopiedKey] = useState(null);
   async function copyAgain(ev) {
-    await copyOrShow(fillApptMessage(template, { name: ev.patient.name, date: ev.start, time: ev.time, link: ev.meet, confirm: confirmLink(ev.sentRow.token) }, today));
+    await deliverNutrium({ name: ev.patient.name, kind: 'consulta_lembrete', text: fillApptMessage(template, { name: ev.patient.name, date: ev.start, time: ev.time, link: ev.meet, confirm: confirmLink(ev.sentRow.token) }, today) });
     setCopiedKey(ev.key);
     setTimeout(() => setCopiedKey((x) => (x === ev.key ? null : x)), 3000);
   }
@@ -237,7 +237,7 @@ function TodayCard({ data }) {
       : fillRebookMessage(data.settings.whatsapp_rebook_message || DEFAULT_REBOOK_MESSAGE, ev.patient.name, ev.start);
     if (via === 'whatsapp') window.open(whatsappUrl(ev.patient.phone, text), '_blank');
     else {
-      await copyOrShow(text);
+      await deliverNutrium({ name: ev.patient.name, kind: ev.attendance?.status === 'faltou' ? 'faltou' : 'cancelou', text });
       setCopiedKey(ev.key);
       setTimeout(() => setCopiedKey((x) => (x === ev.key ? null : x)), 4000);
     }

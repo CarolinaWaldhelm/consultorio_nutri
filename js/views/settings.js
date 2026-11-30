@@ -5,6 +5,7 @@ import { fmtDate } from '../lib/util.js';
 import { loadAgenda, clearAgendaCache, consultationEvents, windowDays } from '../lib/agenda.js';
 import { ErrorBox, Loading } from './common.js';
 import { downloadBackup } from '../lib/backup.js';
+import { DEFAULT_SUBJECTS, SUBJECT_LABELS, setSubjectsCache, hasNutriumExt } from '../lib/nutriumext.js';
 
 export function SettingsPage() {
   const [url, setUrl] = useState(null);
@@ -47,6 +48,7 @@ export function SettingsPage() {
   return html`
     <div class="page-head"><h1>Configurações</h1></div>
     <${ReportIdentity} />
+    <${NutriumSubjects} />
     <section class="card">
       <h2 class="card-title">📅 Google Agenda</h2>
       <p>Para as consultas aparecerem na tela inicial, cole aqui o <strong>endereço secreto</strong> da agenda onde a Nutrium marca as consultas.</p>
@@ -208,6 +210,47 @@ function ReportIdentity() {
           </div>
           ${footer && html`<p class="muted small">Rodapé: <strong>${footer}</strong></p>`}
         </div>
+      </div>
+      <${ErrorBox} error=${error} />
+      <div class="actions" style="justify-content:flex-start">
+        <button class="btn btn-primary" onClick=${save}>💾 Salvar</button>
+        ${saved && html`<span class="muted small">✓ Salvo</span>`}
+      </div>
+    </section>`;
+}
+
+// ---------------------------------------------------------------- Assuntos das mensagens na Nutrium (extensão)
+function NutriumSubjects() {
+  const [v, setV] = useState(null);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    run(supabase.from('app_settings').select('*').eq('key', 'nutrium_subjects'))
+      .then((rows) => setV({ ...DEFAULT_SUBJECTS, ...(rows[0]?.value || {}) }))
+      .catch(() => setV({ ...DEFAULT_SUBJECTS }));
+  }, []);
+  if (!v) return null;
+  async function save() {
+    setError(null);
+    try {
+      const clean = Object.fromEntries(Object.keys(DEFAULT_SUBJECTS).map((k) => [k, (v[k] || '').trim()]));
+      await run(supabase.from('app_settings').upsert({ key: 'nutrium_subjects', value: clean }));
+      setSubjectsCache(clean);
+      setSaved(true); setTimeout(() => setSaved(false), 3000);
+    } catch (err) { setError(err); }
+  }
+  const ext = hasNutriumExt();
+  return html`
+    <section class="card">
+      <h2 class="card-title">📨 Envio pela Nutrium (extensão do Chrome)</h2>
+      <p class="small" style="margin-top:0">${ext
+        ? html`<span class="brand-ok">✓ Extensão instalada.</span> Ao copiar uma mensagem para a Nutrium, ela abre o “Enviar mensagem”, escolhe o paciente e preenche o assunto e a mensagem; você confere e clica em enviar.`
+        : html`<span class="muted">Extensão não instalada neste navegador: o botão continua só copiando a mensagem.</span> <a href="https://github.com/CarolinaWaldhelm/consultorio_nutri/tree/main/extensao-nutrium" target="_blank" rel="noopener">Como instalar</a>`}</p>
+      <h3 class="calc-step">Assunto de cada tipo de mensagem</h3>
+      <div class="grid-2">
+        ${Object.keys(DEFAULT_SUBJECTS).map((k) => html`
+          <label class="field"><span class="field-label">${SUBJECT_LABELS[k]}</span>
+            <input value=${v[k] || ''} onInput=${(e) => setV({ ...v, [k]: e.target.value })} placeholder=${DEFAULT_SUBJECTS[k]} /></label>`)}
       </div>
       <${ErrorBox} error=${error} />
       <div class="actions" style="justify-content:flex-start">

@@ -793,3 +793,22 @@ página mostra só o seu tipo.
 Letra menor no site todo (a pedido): raiz `html { font-size: 14px }` (títulos, números e botões em rem diminuem
 juntos, ~12%) e texto corrido em 13,5 px; painel da consulta com 430 px. O **PDF não muda**: ao imprimir, a raiz volta
 a 16 px (`html:has(body.printing)`), e as folhas são medidas já nesse tamanho.
+
+## Envio pela Nutrium com a extensão do Chrome (pasta `extensao-nutrium/`)
+
+A Nutrium não tem API para mensagens nem endereço por conversa (`/professionals/conversations` é a lista). Para não
+precisar colar tudo à mão, há uma **extensão do Chrome** (instalada uma vez, "Carregar sem compactação"; passo a passo
+no `extensao-nutrium/README.md`):
+
+- No site, todo **"📋 Copiar"** de mensagem para paciente (questionário, lembrete do questionário, lembrete de consulta,
+  retorno, quem cancelou/faltou, recomendações ligadas) passa por `deliverNutrium` (`js/lib/nutriumext.js`): copia a
+  mensagem como sempre e, **se a extensão estiver instalada**, pede para ela preencher a Nutrium.
+- A extensão abre (ou volta para) a aba de conversas da Nutrium, clica em **"Enviar mensagem"**, escolhe o paciente em
+  **"Enviar para"** (digita o nome e clica na opção com o mesmo nome), preenche o **Assunto** e a **Mensagem** e mostra
+  um aviso. **Não clica em enviar**: a nutricionista confere e envia. Se não achar o paciente, avisa para escolher à mão.
+- Não guarda senha (o login na Nutrium é feito por ela). Pedidos com mais de 2 minutos são descartados.
+- **Assuntos** de cada tipo em Configurações → "📨 Envio pela Nutrium" (chave `nutrium_subjects`), com padrões:
+  Questionário semanal · Lembrete: questionário semanal · Lembrete de consulta · Vamos agendar seu retorno? · Remarcar
+  consulta · Sua consulta de hoje · Recomendações. O quadro mostra se a extensão está instalada neste navegador.
+- Testada numa imitação da tela da Nutrium (a real não é acessível ao desenvolvimento): pode precisar de ajuste se a
+  Nutrium usar outra estrutura no "Enviar para".

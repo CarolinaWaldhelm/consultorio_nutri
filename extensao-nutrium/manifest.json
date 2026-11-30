@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Consultório Nutri → Nutrium",
+  "version": "1.0.0",
+  "description": "Preenche o \"Enviar mensagem\" da Nutrium com o paciente, o assunto e a mensagem que você copiou no Consultório Nutri. Quem envia é sempre você.",
+  "permissions": ["storage", "tabs"],
+  "host_permissions": ["https://app.nutrium.com/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["https://carolinawaldhelm.github.io/consultorio_nutri/*"], "js": ["site.js"], "run_at": "document_start" },
+    { "matches": ["https://app.nutrium.com/*"], "js": ["nutrium.js"], "run_at": "document_idle" }
+  ]
+}

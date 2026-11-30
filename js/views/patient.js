@@ -109,7 +109,7 @@ export function PatientPage({ id }) {
   return html`
     <div class="patient-layout">
     <aside class="patient-side">
-      <${PatientRecs} patientId=${id} recs=${data.recs || []} selected=${data.patientRecs || []}
+      <${PatientRecs} patientId=${id} patientName=${patient.name} recs=${data.recs || []} selected=${data.patientRecs || []}
         onChange=${(patientRecs) => setData((d) => ({ ...d, patientRecs }))} />
     </aside>
     <div class="patient-main">

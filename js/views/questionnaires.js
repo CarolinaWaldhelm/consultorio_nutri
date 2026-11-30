@@ -8,7 +8,7 @@ import {
   DEFAULT_FREQUENCY, DEFAULT_START_DATE, DEFAULT_MESSAGE, DEFAULT_REMINDER, QUESTION_TYPES,
 } from '../lib/questionnaires.js';
 import { Modal, Field, ErrorBox, Loading, AutoText, usePaged, CopyName, usePeriod } from './common.js';
-import { copyOrShow } from '../lib/prompts.js';
+import { deliverNutrium } from '../lib/nutriumext.js';
 
 export async function loadQuestionnaireData() {
   const [patients, questionnaires, sends, settingsRows] = await Promise.all([
@@ -95,7 +95,7 @@ function SendsTab({ data, reload, goModels, onSent = () => {} }) {
     const text = fillMessage(message, p.name, formLink(token, via));
     // Abre a janela / copia já no clique (o navegador bloqueia depois).
     const win = via === 'whatsapp' ? window.open('', '_blank') : null;
-    if (via === 'copy') await copyOrShow(text);
+    if (via === 'copy') await deliverNutrium({ name: p.name, kind: 'questionario', text });
     try {
       const [row] = await run(supabase.from('questionnaire_sends').insert({ patient_id: p.id, questionnaire_id: def.id, token, [channelColumn(via)]: new Date().toISOString() }).select('*'));
       // O link anterior, se ainda não respondido, vence.
@@ -142,7 +142,7 @@ function SendsTab({ data, reload, goModels, onSent = () => {} }) {
   async function remind({ patient, send: s }, via = 'whatsapp') {
     const text = fillMessage(reminder, patient.name, formLink(s.token, via));
     const win = via === 'whatsapp' ? window.open('', '_blank') : null;
-    if (via === 'copy') await copyOrShow(text);
+    if (via === 'copy') await deliverNutrium({ name: patient.name, kind: 'questionario_lembrete', text });
     try {
       const now = new Date().toISOString();
       await run(supabase.from('questionnaire_sends').update({ resent_at: now, [channelColumn(via)]: now }).eq('id', s.id));
@@ -423,7 +423,7 @@ function SentList({ data }) {
     const text = fillMessage(message, p.name, formLink(s.token, via));
     if (via === 'whatsapp') window.open(whatsappUrl(p.phone, text), '_blank');
     else {
-      await copyOrShow(text);
+      await deliverNutrium({ name: p.name, kind: s.resent_at ? 'questionario_lembrete' : 'questionario', text });
       setCopied(s.id);
       setTimeout(() => setCopied((x) => (x === s.id ? null : x)), 3000);
     }
