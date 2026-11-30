@@ -811,6 +811,10 @@ no `extensao-nutrium/README.md`):
   funciona também em quadros internos da página (`all_frames`) e quando a aba já estava aberta na mesma página (a
   extensão avisa a página de novo). Com a extensão, o **💬** ao lado do nome também abre o "Enviar mensagem" com o
   paciente já escolhido (sem assunto e sem mensagem).
+- Versão 1.2: aviso fixo com o passo a passo (1/4 procurando o botão, 2/4 abrindo, 3/4 paciente, 4/4 assunto e
+  mensagem); tenta três jeitos de clicar no botão; se travar, aviso laranja com **"📋 Copiar informações para o
+  Claude"**, que copia só a estrutura técnica da tela (etiquetas, classes, tipos, placeholders e os rótulos fixos), sem
+  nenhum texto de paciente, para ajustar a extensão à tela real da Nutrium.
 - **Assuntos** de cada tipo em Configurações → "📨 Envio pela Nutrium" (chave `nutrium_subjects`), com padrões:
   Questionário semanal · Lembrete: questionário semanal · Lembrete de consulta · Vamos agendar seu retorno? · Remarcar
   consulta · Sua consulta de hoje · Recomendações. O quadro mostra se a extensão está instalada neste navegador.

@@ -9,23 +9,30 @@ async function start() {
     const p = await chrome.runtime.sendMessage({ type: 'peek' });
     if (!p || p.claimed) return;
     const top = window === window.top;
-    if (top) toast('Consultório Nutri: preparando a mensagem…');
+    if (top) toast('Consultório Nutri · 1/4: procurando o botão “Enviar mensagem”…', false, true);
     const open = await waitFor(findOpenButton, 30000);
     if (!open) {
       if (top) {
         await sleep(1500);
         const again = await chrome.runtime.sendMessage({ type: 'peek' });
-        if (again && !again.claimed) toast('Não achei o botão “Enviar mensagem” nesta tela. A mensagem está copiada: abra o “Enviar mensagem” e cole com Ctrl+V.', true);
+        if (again && !again.claimed) failToast('não achei o botão “Enviar mensagem” nesta tela');
       }
       return;
     }
     if (!(await chrome.runtime.sendMessage({ type: 'claim', id: p.id }))) return;
-    try { await fill(p, open); } catch (err) { toast(`Não consegui preencher sozinha (${err.message}). A mensagem está copiada: cole com Ctrl+V.`, true); }
+    try { await fill(p, open); } catch (err) { failToast(err.message, open); }
     await chrome.runtime.sendMessage({ type: 'done' });
   } finally { running = false; }
 }
 start();
 chrome.runtime.onMessage.addListener((msg) => { if (msg.type === 'go') start(); });
+
+/** O quadro "Enviar mensagem": o pedaço da página que tem "Enviar para", "Assunto" e a caixa de mensagem. */
+function findModal() {
+  const ta = [...document.querySelectorAll('textarea, [contenteditable=true]')].find(visible);
+  for (let a = ta; a; a = a.parentElement) if (/Enviar para/.test(a.textContent) && /Assunto/.test(a.textContent)) return a;
+  return null;
+}
 
 /** O botão "Enviar mensagem" da tela de Mensagens (o de fora do quadro). */
 function findOpenButton() {
@@ -72,16 +79,15 @@ function fieldNear(root, labelRe, selector) {
 }
 
 async function fill(p, open) {
+  toast('Consultório Nutri · 2/4: abrindo o “Enviar mensagem”…', false, true);
   press(open);
-  // O quadro "Enviar mensagem": o pedaço da página que tem "Enviar para", "Assunto" e a caixa de mensagem.
-  const modal = await waitFor(() => {
-    const ta = [...document.querySelectorAll('textarea')].find(visible);
-    for (let a = ta; a; a = a.parentElement) if (/Enviar para/.test(a.textContent) && /Assunto/.test(a.textContent)) return a;
-    return null;
-  });
+  if (!(await waitFor(findModal, 3000))) { open.click(); }
+  if (!(await waitFor(findModal, 3000)) && open.parentElement) { press(open.parentElement); open.parentElement.click(); }
+  const modal = await waitFor(findModal, 10000);
   if (!modal) throw new Error('quadro "Enviar mensagem" não abriu');
 
   // 1. Paciente ("Enviar para"): abre a lista, digita o nome e escolhe a opção com esse nome.
+  toast('Consultório Nutri · 3/4: escolhendo o paciente…', false, true);
   let picked = false;
   if (p.name) {
     const ctrl = fieldNear(modal, /^Enviar para$/i, 'input:not([type=hidden]), [role=combobox], select, [class*=select], [class*=multiselect]');
@@ -104,6 +110,7 @@ async function fill(p, open) {
     }
   }
   // 2. Assunto e 3. Mensagem.
+  toast('Consultório Nutri · 4/4: preenchendo assunto e mensagem…', false, true);
   const subject = fieldNear(modal, /^Assunto$/i, 'input:not([type=hidden]):not([type=checkbox]):not([type=radio])');
   if (subject && p.subject) setValue(subject, p.subject);
   const msg = fieldNear(modal, /^Mensagem$/i, 'textarea') || modal.querySelector('textarea');
@@ -113,7 +120,47 @@ async function fill(p, open) {
     : `Assunto e mensagem preenchidos. Escolha o paciente em “Enviar para”: ${p.name}.`, !picked);
 }
 
-function toast(text, warn = false) {
+/** Aviso de erro com o botão que copia a estrutura técnica da tela (sem textos de pacientes) para ajustar a extensão. */
+function failToast(reason, openBtn = null) {
+  toast(`Não consegui terminar sozinha (${reason}). A mensagem está copiada: cole com Ctrl+V. `, true, true);
+  const el = document.getElementById('cn-toast');
+  const b = document.createElement('button');
+  b.textContent = '📋 Copiar informações para o Claude';
+  b.style.cssText = 'margin-left:8px;padding:3px 10px;border-radius:6px;border:1px solid #c98a2e;background:#fff;cursor:pointer;font:13px system-ui';
+  b.onclick = async () => { try { await navigator.clipboard.writeText(diagnostics(reason, openBtn)); b.textContent = '✓ Copiado: cole na conversa com o Claude'; } catch { prompt('Copie (Ctrl+C):', diagnostics(reason, openBtn)); } };
+  const x = document.createElement('button');
+  x.textContent = '✕'; x.style.cssText = 'margin-left:6px;border:0;background:none;cursor:pointer';
+  x.onclick = () => el.remove();
+  el.append(b, x);
+}
+/** Só a estrutura: etiquetas, classes, tipos e textos fixos da interface (curtos). Nunca o conteúdo digitado. */
+function describe(e) {
+  if (!e) return '(nada)';
+  const attrs = ['role', 'type', 'disabled', 'aria-haspopup', 'aria-expanded', 'data-testid', 'placeholder', 'name', 'href'].filter((a) => e.hasAttribute(a))
+    .map((a) => `${a}="${String(e.getAttribute(a)).slice(0, 40)}"`).join(' ');
+  return `<${e.tagName.toLowerCase()} class="${String(e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className).slice(0, 120)}" ${attrs}>`;
+}
+function chain(e, n = 4) { const out = []; for (let a = e; a && out.length < n; a = a.parentElement) out.push(describe(a)); return out.join(' < '); }
+function diagnostics(reason, openBtn) {
+  const lines = [`Consultório Nutri → Nutrium ${chrome.runtime.getManifest().version} · ${location.pathname} · motivo: ${reason}`];
+  const cands = [...document.querySelectorAll('button, a, [role=button], span, div')].filter((e) => visible(e) && /^enviar mensagem/i.test(e.textContent.trim()) && e.textContent.trim().length < 30).slice(0, 6);
+  lines.push('Botões "Enviar mensagem": ' + (cands.length ? '' : 'nenhum'));
+  cands.forEach((c) => lines.push('  ' + chain(c)));
+  if (openBtn) lines.push('Clicado: ' + chain(openBtn));
+  const frames = document.querySelectorAll('iframe').length;
+  lines.push(`iframes na página: ${frames} · quadro aberto: ${findModal() ? 'sim' : 'não'}`);
+  const dlg = findModal() || document.querySelector('[role=dialog], .modal, [class*=modal], [class*=dialog]');
+  if (dlg) {
+    lines.push('Quadro: ' + describe(dlg));
+    [...dlg.querySelectorAll('input, textarea, select, [role=combobox], [contenteditable=true], [class*=select]')].slice(0, 15)
+      .forEach((f) => lines.push('  campo: ' + chain(f, 3)));
+    [...dlg.querySelectorAll('label, h4, h5, h6, span')].filter((e) => e.children.length === 0 && /^(Enviar para|Categoria|Assunto|Mensagem|Arquivar|Notificar por email)$/i.test(e.textContent.trim()))
+      .forEach((l) => lines.push(`  rótulo "${l.textContent.trim()}": ` + chain(l, 3)));
+  }
+  return lines.join('\n');
+}
+
+function toast(text, warn = false, sticky = false) {
   let el = document.getElementById('cn-toast');
   if (!el) {
     el = document.createElement('div');
@@ -126,5 +173,5 @@ function toast(text, warn = false) {
   el.style.border = '1px solid ' + (warn ? '#f0c07a' : '#a9d5b8');
   el.textContent = '🥗 ' + text;
   clearTimeout(el._t);
-  el._t = setTimeout(() => el.remove(), 9000);
+  if (!sticky) el._t = setTimeout(() => el.remove(), 12000);
 }
