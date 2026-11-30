@@ -120,13 +120,38 @@ async function pickPatient(name) {
     .sort((x, y) => x.textContent.length - y.textContent.length)[0], 8000);
   const shown = [...document.querySelectorAll(OPTION_SEL)].filter((o) => visible(o) && !before.has(o) && !findModal()?.contains(o)).slice(0, 5);
   info.options = opt ? chain(opt, 3) : `(nenhuma opção com o nome; itens novos na tela: ${shown.map((o) => describe(o)).join(' | ') || 'nenhum'})`;
-  if (!opt) return false;
-  press(opt); opt.click();
-  await sleep(600);
-  // Confere: o nome tem que aparecer no campo "Enviar para".
-  const now = fieldNear(findModal(), /^Enviar para$/i, 'input:not([type=hidden]), [role=combobox], select, [class*=select], [class*=multiselect], [class*=dropdown]');
-  const okPick = !!now && (nameMatch(now.textContent, want) || nameMatch(now.value || '', want) || nameMatch(now.parentElement?.textContent || '', want));
-  info.picked = okPick;
+  const openOptions = () => [...document.querySelectorAll(OPTION_SEL)].filter((o) => visible(o) && !before.has(o) && nameMatch(o.textContent, want) && !(input && o.contains(input)));
+  // Confere: a lista fechou e o nome escolhido aparece no campo (innerText ignora o que está escondido).
+  const chosen = () => {
+    if (openOptions().length) return false;
+    const c = fieldNear(findModal(), /^Enviar para$/i, 'input:not([type=hidden]), [role=combobox], select, [class*=select], [class*=multiselect], [class*=dropdown]');
+    if (!c) return false;
+    const box = c.closest('[class*=select], [class*=multiselect], [class*=dropdown], [role=combobox]') || c.parentElement || c;
+    return nameMatch(box.innerText || '', want) || nameMatch(c.innerText || '', want);
+  };
+  const tries = [];
+  if (opt) {
+    // 1º: clique na opção (e no "dono" do clique, caso o texto esteja num pedaço interno).
+    press(opt); opt.click();
+    await sleep(600);
+    tries.push('clique');
+    if (!chosen()) {
+      const holder = opt.closest('[role=option], li, [class*=option], [class*=item]');
+      if (holder && holder !== opt) { press(holder); holder.click(); await sleep(600); tries.push('clique no item'); }
+    }
+  }
+  // 2º: teclado (seta para baixo + Enter), como se faz à mão.
+  if (!chosen() && input) {
+    input.focus();
+    for (const key of ['ArrowDown', 'Enter']) {
+      for (const t of ['keydown', 'keypress', 'keyup']) input.dispatchEvent(new KeyboardEvent(t, { bubbles: true, cancelable: true, key, code: key, keyCode: key === 'Enter' ? 13 : 40, which: key === 'Enter' ? 13 : 40 }));
+      await sleep(350);
+    }
+    await sleep(500);
+    tries.push('teclado');
+  }
+  const okPick = chosen();
+  info.picked = `${okPick ? 'sim' : 'não'} (tentativas: ${tries.join(', ') || 'nenhuma'})`;
   return okPick;
 }
 
@@ -169,7 +194,8 @@ async function fill(p, open) {
   if (p.name && !picked) problems.push(`escolha o paciente em “Enviar para”: ${p.name}`);
   if ((p.subject || p.text) && !texts) problems.push('o assunto/mensagem não ficou gravado: cole a mensagem com Ctrl+V');
   if (!problems.length) {
-    toast(p.text ? 'Pronto: confira o paciente, o assunto e a mensagem e clique em “Enviar mensagem”.' : 'Paciente escolhido. Escreva ou cole a mensagem e clique em “Enviar mensagem”.');
+    toast(p.text ? 'Pronto: confira o paciente, o assunto e a mensagem e clique em “Enviar mensagem”.' : 'Paciente escolhido. Escreva ou cole a mensagem e clique em “Enviar mensagem”.', false, true);
+    addDiagButton('tudo certo', null, true);
   } else {
     failToast(problems.join('; '));
   }
@@ -178,9 +204,13 @@ async function fill(p, open) {
 /** Aviso de erro com o botão que copia a estrutura técnica da tela (sem textos de pacientes) para ajustar a extensão. */
 function failToast(reason, openBtn = null) {
   toast(`Não consegui terminar sozinha (${reason}). A mensagem está copiada: cole com Ctrl+V. `, true, true);
+  addDiagButton(reason, openBtn);
+}
+function addDiagButton(reason, openBtn = null, small = false) {
   const el = document.getElementById('cn-toast');
+  if (small) setTimeout(() => el?.remove(), 15000);
   const b = document.createElement('button');
-  b.textContent = '📋 Copiar informações para o Claude';
+  b.textContent = small ? 'ℹ️ informações' : '📋 Copiar informações para o Claude';
   b.style.cssText = 'margin-left:8px;padding:3px 10px;border-radius:6px;border:1px solid #c98a2e;background:#fff;cursor:pointer;font:13px system-ui';
   b.onclick = async () => { try { await navigator.clipboard.writeText(diagnostics(reason, openBtn)); b.textContent = '✓ Copiado: cole na conversa com o Claude'; } catch { prompt('Copie (Ctrl+C):', diagnostics(reason, openBtn)); } };
   const x = document.createElement('button');

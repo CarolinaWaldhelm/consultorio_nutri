@@ -822,6 +822,9 @@ no `extensao-nutrium/README.md`):
   escolhido **só entre os itens que aparecem ao digitar** no "Enviar para" (ignora o mesmo nome na lista de conversas
   atrás do quadro) e confere se o nome ficou no campo; só diz "Pronto" se tudo ficou certo, senão mostra o que falta e o
   botão de diagnóstico (com o resultado de cada etapa).
+- Versão 1.3.1: a conferência do paciente só vale com a lista **fechada** e o nome visível no campo (antes, o nome na
+  própria lista aberta enganava a conferência); se o clique na opção não escolher, tenta pelo **teclado** (seta para
+  baixo + Enter); o aviso "Pronto" também tem o botão "ℹ️ informações" (diagnóstico).
 - **Assuntos** de cada tipo em Configurações → "📨 Envio pela Nutrium" (chave `nutrium_subjects`), com padrões:
   Questionário semanal · Lembrete: questionário semanal · Lembrete de consulta · Vamos agendar seu retorno? · Remarcar
   consulta · Sua consulta de hoje · Recomendações. O quadro mostra se a extensão está instalada neste navegador.
