@@ -830,6 +830,11 @@ no `extensao-nutrium/README.md`):
   (preferindo o nome exato) e dispara "change", e o Select2 atualiza o campo visível; se não bastar, abre o Select2
   (`a.select2-choice`), digita na busca (`.select2-input`) e clica no resultado (`.select2-result-selectable`). Testada
   com o Select2 3.5.4 de verdade.
+- Versão 1.5: o `<select>` do destinatário vem **vazio (0 opções)**: a Nutrium busca os pacientes no servidor conforme
+  se digita. Por isso a extensão (permissão nova "scripting") roda, dentro da própria página da Nutrium, os comandos do
+  Select2 dela pelo jQuery da página: `select2('open')`, digita o nome na busca, espera até ~8 s o resultado do servidor
+  (prefere o nome exato; tenta de novo com primeiro + último nome e depois só o primeiro) e escolhe o resultado. Aceita o
+  campo como `<select>` ou `<input type="hidden">`. Testada com Select2 3.5.4 com busca atrasada (imitando o servidor).
 - **Assuntos** de cada tipo em Configurações → "📨 Envio pela Nutrium" (chave `nutrium_subjects`), com padrões:
   Questionário semanal · Lembrete: questionário semanal · Lembrete de consulta · Vamos agendar seu retorno? · Remarcar
   consulta · Sua consulta de hoje · Recomendações. O quadro mostra se a extensão está instalada neste navegador.

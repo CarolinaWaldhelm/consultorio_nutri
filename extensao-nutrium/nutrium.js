@@ -101,13 +101,14 @@ const OPTION_SEL = '[role=option], li, [class*=option], [class*=item], [class*=r
 async function pickSelect2(name) {
   const want = norm(name).split(' ').filter(Boolean);
   const modal = findModal();
-  const sel = modal && (modal.querySelector('select[name*="recipient"]') || [...modal.querySelectorAll('select')].find((x) => x.closest('.recipient-select')));
-  if (!sel) { info.select2 = 'sem <select> do destinatário'; return null; }
+  const sel = modal && (modal.querySelector('select[name*="recipient"], input[name*="recipient"]') || [...modal.querySelectorAll('select')].find((x) => x.closest('.recipient-select')));
+  if (!sel) { info.select2 = 'sem campo do destinatário'; return null; }
+  const options = sel.options ? [...sel.options] : [];
   const shownName = () => norm(sel.closest('.recipient-select, .form-group')?.querySelector('.select2-chosen')?.innerText || '');
-  const isChosen = () => !!sel.value && (want.every((w) => shownName().includes(w)) || nameMatch(sel.options[sel.selectedIndex]?.textContent || '', want));
-  const opts = [...sel.options].filter((o) => o.value && nameMatch(o.textContent, want));
+  const isChosen = () => !!sel.value && (want.every((w) => shownName().includes(w)) || nameMatch((sel.options && sel.options[sel.selectedIndex]?.textContent) || '', want));
+  const opts = options.filter((o) => o.value && nameMatch(o.textContent, want));
   const exact = opts.find((o) => norm(o.textContent) === norm(name)) || opts.sort((x, y) => x.textContent.length - y.textContent.length)[0];
-  info.select2 = `<select> com ${sel.options.length} opções; com o nome: ${opts.length}`;
+  info.select2 = `<${sel.tagName.toLowerCase()}> com ${options.length} opções; com o nome: ${opts.length}`;
   if (exact) {
     sel.value = exact.value;
     exact.selected = true;
@@ -115,7 +116,12 @@ async function pickSelect2(name) {
     await sleep(500);
     if (isChosen()) { info.select2 += ' · escolhido pelo <select>'; return true; }
   }
-  // 2º jeito: pela própria lista do Select2.
+  // 2º jeito: os comandos do próprio Select2, dentro da página (a Nutrium busca os pacientes no servidor ao digitar).
+  const r = await chrome.runtime.sendMessage({ type: 'select2', name });
+  info.select2 += ` · Select2 da página: ${r && r.ok ? 'escolhido' : (r && r.err) || 'não escolhido'}`;
+  await sleep(300);
+  if (isChosen() || (r && r.ok)) return true;
+  // 3º jeito: pela própria lista do Select2, simulando o mouse.
   const choice = sel.closest('.recipient-select, .form-group')?.querySelector('a.select2-choice, .select2-choice');
   if (!choice) return isChosen();
   for (const t of ['mousedown', 'mouseup', 'click']) choice.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window, button: 0 }));
