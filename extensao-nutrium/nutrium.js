@@ -37,7 +37,8 @@ function findModal() {
 /** O botão "Enviar mensagem" da tela de Mensagens (o de fora do quadro). */
 function findOpenButton() {
   const els = [...document.querySelectorAll('button, a, [role=button], span, div')]
-    .filter((e) => visible(e) && /^enviar mensagem\b/i.test(e.textContent.trim()) && e.textContent.trim().length < 30);
+    // Sem "\b": o ícone da seta tem um nome escondido grudado no texto (ex.: "Enviar mensagemarrow_forward").
+    .filter((e) => visible(e) && /^enviar mensagem/i.test(e.textContent.trim()) && e.textContent.trim().length < 40);
   // Prefere o elemento mais interno com esse texto e sobe até algo clicável.
   const el = els.find((e) => ![...e.children].some((c) => /enviar mensagem/i.test(c.textContent))) || els[0];
   if (!el) return null;

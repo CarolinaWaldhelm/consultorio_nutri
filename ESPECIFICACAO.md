@@ -815,6 +815,8 @@ no `extensao-nutrium/README.md`):
   mensagem); tenta três jeitos de clicar no botão; se travar, aviso laranja com **"📋 Copiar informações para o
   Claude"**, que copia só a estrutura técnica da tela (etiquetas, classes, tipos, placeholders e os rótulos fixos), sem
   nenhum texto de paciente, para ajustar a extensão à tela real da Nutrium.
+- Versão 1.2.1: o botão real da Nutrium é um `div.nds-btn-primary-blue` com ícone de seta cujo nome fica grudado no
+  texto ("Enviar mensagemarrow_forward"); a busca passou a aceitar isso.
 - **Assuntos** de cada tipo em Configurações → "📨 Envio pela Nutrium" (chave `nutrium_subjects`), com padrões:
   Questionário semanal · Lembrete: questionário semanal · Lembrete de consulta · Vamos agendar seu retorno? · Remarcar
   consulta · Sua consulta de hoje · Recomendações. O quadro mostra se a extensão está instalada neste navegador.
