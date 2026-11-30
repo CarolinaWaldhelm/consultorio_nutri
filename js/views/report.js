@@ -114,7 +114,16 @@ function Report({ data, parts, message, brand }) {
   const lastCombo = [...(data.consultations || [])].sort((a, b) => b.date.localeCompare(a.date)).find((c) => c.anamnesis?.combinados?.trim());
   if (parts.combinados && lastCombo) {
     add('h-combo', h2(C.olive, 'Combinados'), { keepNext: true });
-    add('combo', html`<div class="rpt-combo"><div class="rpt-combo-date">Consulta de ${fmtDate(lastCombo.date)}</div>${lastCombo.anamnesis.combinados.trim()}</div>`);
+    // Um bloco por parágrafo: o que não couber continua na folha seguinte (em vez de pular o texto inteiro).
+    // O quadro bege fecha no pé da folha e reabre no topo da próxima.
+    const pars = lastCombo.anamnesis.combinados.trim().split(/\n\s*\n/);
+    pars.forEach((par, k) => {
+      const first = k === 0, lastPar = k === pars.length - 1;
+      add('combo-' + k, null, {
+        render: (pageTop, pageEnd) => html`<div class=${'rpt-combo' + (first ? ' first' : ' cont') + (lastPar ? ' last' : '')
+          + (!first && pageTop ? ' cut-top' : '') + (!lastPar && pageEnd ? ' cut-bottom' : '')}>${first && html`<div class="rpt-combo-date">Consulta de ${fmtDate(lastCombo.date)}</div>`}${par.trim()}</div>`,
+      });
+    });
   }
   // Recomendações ligadas para este paciente na lateral da ficha (sempre entram, sem opção no PDF).
   const chosenRecs = (data.recs || []).filter((r) => (data.patientRecs || []).some((x) => x.recommendation_id === r.id))
@@ -230,7 +239,7 @@ function Report({ data, parts, message, brand }) {
   if (!pages) {
     return html`
       <div class="rpt rpt-measure" ref=${measure}>
-        ${blocks.filter((b) => !b.row).map((b) => html`<div data-b class="rpt-block" key=${b.key}>${b.el}</div>`)}
+        ${blocks.filter((b) => !b.row).map((b) => html`<div data-b class="rpt-block" key=${b.key}>${b.render ? b.render(true, false) : b.el}</div>`)}
         <div data-rows class="rpt-block"><table class="rpt-table">${cols}${thead}<tbody>${blocks.filter((b) => b.row).map((b) => b.el)}</tbody></table></div>
         <div data-sig class="rpt-block">${sig}</div>
       </div>`;
@@ -241,7 +250,7 @@ function Report({ data, parts, message, brand }) {
     const out = [];
     for (let k = 0; k < idx.length; k++) {
       const b = blocks[idx[k]];
-      if (!b.row) { out.push(html`<div class="rpt-block" key=${b.key}>${b.el}</div>`); continue; }
+      if (!b.row) { out.push(html`<div class="rpt-block" key=${b.key}>${b.render ? b.render(k === 0, k === idx.length - 1) : b.el}</div>`); continue; }
       const rows = [];
       while (k < idx.length && blocks[idx[k]].row) { rows.push(blocks[idx[k]].el); k++; }
       k--;
