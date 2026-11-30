@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Consultório Nutri → Nutrium",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Preenche o \"Enviar mensagem\" da Nutrium com o paciente, o assunto e a mensagem que você copiou no Consultório Nutri. Quem envia é sempre você.",
   "permissions": [
     "storage",

@@ -101,14 +101,16 @@ const OPTION_SEL = '[role=option], li, [class*=option], [class*=item], [class*=r
 async function pickSelect2(name) {
   const want = norm(name).split(' ').filter(Boolean);
   const modal = findModal();
-  const sel = modal && (modal.querySelector('select[name*="recipient"], input[name*="recipient"]') || [...modal.querySelectorAll('select')].find((x) => x.closest('.recipient-select')));
+  const cands = modal ? [...modal.querySelectorAll('select[name*="recipient"], input[name*="recipient"]')] : [];
+  const hasBox = (x) => (x.closest('.form-group') || x.parentElement)?.querySelector('.select2-container');
+  const sel = cands.find((x) => visible(hasBox(x) || x)) || cands.find(hasBox) || cands[0] || (modal && [...modal.querySelectorAll('select')].find((x) => x.closest('.recipient-select')));
   if (!sel) { info.select2 = 'sem campo do destinatário'; return null; }
   const options = sel.options ? [...sel.options] : [];
   const shownName = () => norm(sel.closest('.recipient-select, .form-group')?.querySelector('.select2-chosen')?.innerText || '');
   const isChosen = () => !!sel.value && (want.every((w) => shownName().includes(w)) || nameMatch((sel.options && sel.options[sel.selectedIndex]?.textContent) || '', want));
   const opts = options.filter((o) => o.value && nameMatch(o.textContent, want));
   const exact = opts.find((o) => norm(o.textContent) === norm(name)) || opts.sort((x, y) => x.textContent.length - y.textContent.length)[0];
-  info.select2 = `<${sel.tagName.toLowerCase()}> com ${options.length} opções; com o nome: ${opts.length}`;
+  info.select2 = `${cands.length} campo(s); <${sel.tagName.toLowerCase()}> com ${options.length} opções; com o nome: ${opts.length}`;
   if (exact) {
     sel.value = exact.value;
     exact.selected = true;
