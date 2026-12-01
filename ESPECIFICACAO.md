@@ -372,7 +372,7 @@ responde com o nível e a justificativa, e a nutricionista clica no nível na te
 - **Identidade visual** (a pedido, inspirada na logo: tons claros, verde-oliva, terracota, azul-lavanda, mostarda e
   creme): cabeçalho com a **logo**, "Relatório de acompanhamento nutricional", nome do paciente em fonte serifada,
   idade, "acompanhamento desde" e data de emissão; fileira de pontinhos nas cores da logo; mensagem em destaque;
-  **resumo em números** em duas fileiras: peso atual, variação de peso, IMC com classificação; e **% gordura** (com os kg de gordura), **variação de gordura** (kg e pontos percentuais, desde a 1ª medida), **massa muscular** (esquelética da bioimpedância; sem ela, massa magra) e **variação de massa muscular** (kg calculados com o peso do mesmo dia quando só há um dos dois; a variação da cintura só aparece quando não há composição); gráficos com bordas
+  **resumo em números** numa fileira de 4 quadrinhos compactos: **Peso**, **IMC** (com classificação), **Gordura** (% · kg) e **Massa muscular** (esquelética da bioimpedância; sem ela, massa magra). Cada um traz o valor atual em destaque e, embaixo, uma etiqueta com a variação desde a 1ª medida (ex.: "−4,4 kg · −3,5 p.p. desde 10/06/26"); kg de gordura calculados com o peso do mesmo dia quando só há o %, e vice-versa. Sem gordura nem massa muscular, entra a Cintura; gráficos com bordas
   suaves; **exames em tabela** agrupada (último resultado e o anterior, verde dentro da referência e terracota ↑↓
   fora). **Da primeira à penúltima folha:** rodapé simples (uma linha: nome · profissão · CRN · Instagram · contato) e
   o número da página. **Na última folha:** só a assinatura com os pontinhos coloridos, no pé da folha.

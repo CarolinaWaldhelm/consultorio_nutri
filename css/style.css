@@ -514,11 +514,15 @@ h1 .copy-name, h2 .copy-name { font-size: .8rem; font-weight: 400; vertical-alig
 .rpt-section { margin-bottom: 18px; }
 .rpt-section h2 { display: flex; align-items: center; gap: 8px; font-family: Georgia, serif; font-weight: 400; font-size: 1.2rem; color: var(--rv); margin: 8px 0 10px; break-after: avoid; }
 .rpt-section h2 i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
-.rpt-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; break-inside: avoid; }
-.rpt-tile { background: var(--rcream); border-radius: 12px; padding: 10px 12px; }
+.rpt-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; break-inside: avoid; }
+.rpt-tile { background: var(--rcream); border-radius: 12px; padding: 8px 12px; }
 .rpt-tile-label { font-size: .68rem; text-transform: uppercase; letter-spacing: .12em; color: var(--rmuted); }
 .rpt-tile-value { font-family: Georgia, serif; font-size: 1.35rem; color: var(--rv); margin-top: 2px; }
 .rpt-tile-sub { font-size: .72rem; color: var(--rmuted); }
+.rpt-tile-extra { font-family: inherit; font-size: .8rem; color: var(--rmuted); }
+.rpt-tile-delta { display: inline-block; margin-top: 3px; padding: 1px 7px; border-radius: 8px; background: #fff; color: var(--rv); font-size: .7rem; line-height: 1.35; }
+.rpt-tile-delta b { font-weight: 700; white-space: nowrap; }
+.rpt-tile-delta span { color: var(--rmuted); white-space: nowrap; }
 .rpt .chart-card { background: #fff; border: 1px solid var(--rbeige); border-radius: 12px; }
 .rpt .chart-title { color: var(--rv); }
 .rpt-table { width: 100%; border-collapse: collapse; font-size: .82rem; }

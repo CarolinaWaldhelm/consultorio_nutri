@@ -78,20 +78,24 @@ function Report({ data, parts, message, brand }) {
   const mm = seriesOf(measurements, mmKey);
   const mmLabel = mmKey === 'massa_muscular' ? 'Massa muscular' : 'Massa magra';
   const f0 = fat[0], f1 = fat[fat.length - 1];
-  const fatDelta = fat.length >= 2 && (f1.kg != null && f0.kg != null
-    ? { value: `${sign(f1.kg - f0.kg)} kg`, sub: `${f1.pct != null && f0.pct != null ? `${sign(f1.pct - f0.pct)} p.p. · ` : ''}desde ${fmtDate(f0.date)}` }
-    : f1.pct != null && f0.pct != null ? { value: `${sign(f1.pct - f0.pct)} p.p.`, sub: `desde ${fmtDate(f0.date)}` } : null);
-  const comp = [
-    f1 && { label: '% Gordura', value: f1.pct != null ? `${fmtNum(f1.pct, 1)} %` : `${fmtNum(f1.kg, 1)} kg`, sub: `${f1.pct != null && f1.kg != null ? `${fmtNum(f1.kg, 1)} kg de gordura · ` : ''}${fmtDate(f1.date)}` },
-    fatDelta && { label: 'Variação de gordura', ...fatDelta },
-    mm.length && { label: mmLabel, value: `${fmtNum(mm[mm.length - 1].value, 1)} kg`, sub: fmtDate(mm[mm.length - 1].date) },
-    mm.length >= 2 && { label: `Variação de ${mmLabel.toLowerCase()}`, value: `${sign(mm[mm.length - 1].value - mm[0].value)} kg`, sub: `desde ${fmtDate(mm[0].date)}` },
-  ].filter(Boolean);
+  // Um quadrinho por medida: valor atual em destaque e, logo abaixo, a variação desde a 1ª medida (etiqueta pequena).
+  const short = (d) => fmtDate(d).replace(/\/(\d{2})(\d{2})$/, '/$2'); // 10/06/2026 → 10/06/26
+  const since0 = (d) => `<s>desde ${short(d)}`; // <s> separa o número (negrito) do "desde" (discreto)
+  const fatDelta = fat.length >= 2 && [
+    f1.kg != null && f0.kg != null && `${sign(f1.kg - f0.kg)} kg`,
+    f1.pct != null && f0.pct != null && `${sign(f1.pct - f0.pct)} p.p.`,
+  ].filter(Boolean).join(' · ');
   const tiles = [
-    w && { label: 'Peso atual', value: `${fmtNum(w.value)} kg`, sub: fmtDate(w.date) },
-    peso.length >= 2 && { label: 'Variação de peso', value: `${sign(peso[peso.length - 1].value - peso[0].value)} kg`, sub: `desde ${fmtDate(peso[0].date)}` },
+    w && { label: 'Peso', value: `${fmtNum(w.value)} kg`,
+      delta: peso.length >= 2 ? `${sign(peso[peso.length - 1].value - peso[0].value)} kg ${since0(peso[0].date)}` : null, sub: peso.length >= 2 ? null : short(w.date) },
     b && { label: 'IMC', value: fmtNum(b, 1), sub: classifyBMI(b, age) },
-    !comp.length && cint.length >= 2 && { label: 'Cintura', value: `${sign(cint[cint.length - 1].value - cint[0].value)} cm`, sub: `${fmtNum(cint[cint.length - 1].value)} cm hoje` },
+    f1 && { label: 'Gordura', value: f1.pct != null ? `${fmtNum(f1.pct, 1)} %` : `${fmtNum(f1.kg, 1)} kg`,
+      extra: f1.pct != null && f1.kg != null ? `${fmtNum(f1.kg, 1)} kg` : null,
+      delta: fatDelta ? `${fatDelta} ${since0(f0.date)}` : null, sub: fatDelta ? null : short(f1.date) },
+    mm.length && { label: mmLabel, value: `${fmtNum(mm[mm.length - 1].value, 1)} kg`,
+      delta: mm.length >= 2 ? `${sign(mm[mm.length - 1].value - mm[0].value)} kg ${since0(mm[0].date)}` : null, sub: mm.length >= 2 ? null : short(mm[mm.length - 1].date) },
+    !f1 && !mm.length && cint.length >= 2 && { label: 'Cintura', value: `${fmtNum(cint[cint.length - 1].value)} cm`,
+      delta: `${sign(cint[cint.length - 1].value - cint[0].value)} cm ${since0(cint[0].date)}` },
   ].filter(Boolean);
   const footer = [brand.report_name, brand.report_title, brand.report_crn && `CRN ${brand.report_crn}`, brand.report_instagram, brand.report_contact].filter(Boolean);
   const dots = html`<div class="rpt-dots" aria-hidden="true">${[C.terra, C.olive, C.blue, C.mustard, C.red, C.green].map((c) => html`<i style=${'background:' + c}></i>`)}</div>`;
@@ -127,10 +131,13 @@ function Report({ data, parts, message, brand }) {
   // Ordem das seções (pedido da nutricionista): composição corporal, combinados, recomendações, questionários, exames.
   if (parts.body) {
     add('h-body', h2(C.terra, 'Composição corporal'), { keepNext: true });
-    const tileRow = (list) => html`<div class="rpt-tiles">${list.map((t) => html`
-      <div class="rpt-tile"><div class="rpt-tile-label">${t.label}</div><div class="rpt-tile-value">${t.value}</div><div class="rpt-tile-sub">${t.sub}</div></div>`)}</div>`;
-    if (tiles.length) add('tiles', tileRow(tiles));
-    if (comp.length) add('tiles-comp', tileRow(comp));
+    if (tiles.length) add('tiles', html`<div class="rpt-tiles">${tiles.map((t) => html`
+      <div class="rpt-tile">
+        <div class="rpt-tile-label">${t.label}</div>
+        <div class="rpt-tile-value">${t.value}${t.extra && html`<span class="rpt-tile-extra"> · ${t.extra}</span>`}</div>
+        ${t.delta && html`<div class="rpt-tile-delta"><b>${t.delta.split('<s>')[0].trim()}</b> <span>${t.delta.split('<s>')[1] || ''}</span></div>`}
+        ${t.sub && html`<div class="rpt-tile-sub">${t.sub}</div>`}
+      </div>`)}</div>`);
     if (body.length) chartRows(body.map(({ m, points }) => ({ key: m.key, label: m.label, unit: m.unit, points })), C.green, 'bc');
     else add('b-none', html`<p class="rpt-muted">Ainda não há medidas suficientes para os gráficos.</p>`);
   }
