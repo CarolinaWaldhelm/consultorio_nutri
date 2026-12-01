@@ -901,13 +901,13 @@ no `extensao-nutrium/README.md`):
   questionários, listas, janela do calendário, ficha) vai a etiqueta discreta **"particular"** (lilás); na lista "Todos
   os pacientes" também, e no calendário um **"P"** pequeno depois do nome. Filtro **"Só particulares"** em "Todos os
   pacientes".
-- **📊 Atendimentos do mês** (coluna da **esquerda** da tela inicial, a pedido; ‹ › e **"🔎 Ver outro mês"** para
-  qualquer mês anterior): consultas que já terminaram, sem as marcadas como faltou/cancelou/remarcou. **Regra (a pedido,
-  não pela duração real):** paciente **particular** → Particulares (inclusive retornos); paciente **sem nenhuma consulta
-  anterior** (histórico da planilha da Nutrium, agenda e consultas registradas) → Primeiras consultas; consulta
-  **marcada com 1 hora** na agenda → Primeiras consultas; quem já tem consulta anterior e foi **marcado com meia hora** →
-  Retornos (um retorno que se alongou continua retorno). Fonte: agenda do Google; para os meses de **antes** do começo
-  da agenda, a planilha da Nutrium (ela não diz o que foi cancelado, por isso não é somada nos meses da agenda).
+- **📊 Atendimentos do mês** (coluna da **esquerda** da tela inicial, a pedido; ‹ › e **"🔎 Ver outro mês"**; sem
+  legenda; **"▸ Ver quais"** lista as consultas contadas): **só conta a consulta que está como "veio" na coluna
+  "Compareceu?"** dos lembretes de consulta (marcada à mão como Veio ou, sem marcação, com consulta registrada no
+  software nesse dia; faltou/cancelou/remarcou ou sem marcação não contam). **Tipo:** paciente marcado como
+  **particular** → Particulares; senão, pelo **horário marcado na agenda**: **1 hora → Primeiras consultas**, **30 min →
+  Retornos** (não importa quanto durou de verdade). O mesmo paciente no mesmo dia conta uma vez só (evento repetido na
+  agenda). Meses de antes da agenda: consultas da planilha da Nutrium, com o mesmo critério de "veio".
 
 - **Lembretes de consulta já enviados** (01/12/2026, igual aos questionários): mostram por onde foram mandados
   (**✉️ dd/mm** Nutrium e/ou **📲 dd/mm** WhatsApp; colunas `appointment_reminders.nutrium_at` / `whatsapp_at`) e têm
