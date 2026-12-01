@@ -5,7 +5,7 @@ import { fmtDate, daysBetween, todayISO, daysAgoLabel } from '../lib/util.js';
 import { loadAgenda, consultationEvents, matchEvent, windowDays } from '../lib/agenda.js';
 import {
   planSends, consultSoonIds, newToken, formLink, channelColumn, sendStatus, fillMessage, whatsappUrl, whatsappNumber, dateOf, responseStats, durationLabel, durationText,
-  DEFAULT_FREQUENCY, DEFAULT_START_DATE, DEFAULT_MESSAGE, DEFAULT_REMINDER, QUESTION_TYPES,
+  DEFAULT_FREQUENCY, DEFAULT_START_DATE, DEFAULT_MESSAGE, QUESTION_TYPES, secondTryIds,
 } from '../lib/questionnaires.js';
 import { Modal, Field, ErrorBox, Loading, AutoText, usePaged, CopyName, usePeriod } from './common.js';
 import { deliverNutrium } from '../lib/nutriumext.js';
@@ -80,7 +80,6 @@ function SendsTab({ data, reload, goModels, onSent = () => {} }) {
   const [error, setError] = useState(null);
   const def = data.questionnaires.find((q) => q.is_default && q.active);
   const message = data.settings.whatsapp_message || DEFAULT_MESSAGE;
-  const reminder = data.settings.whatsapp_reminder || DEFAULT_REMINDER;
   const byId = new Map(plan.due.map((d) => [d.patient.id, d.patient]));
   const dueBy = Object.fromEntries(plan.due.map((d) => [d.patient.id, d]));
 
@@ -139,23 +138,6 @@ function SendsTab({ data, reload, goModels, onSent = () => {} }) {
     onSent(row, true);
   }
 
-  async function remind({ patient, send: s }, via = 'whatsapp') {
-    const text = fillMessage(reminder, patient.name, formLink(s.token, via));
-    const win = via === 'whatsapp' ? window.open('', '_blank') : null;
-    if (via === 'copy') await deliverNutrium({ name: patient.name, kind: 'questionario_lembrete', text });
-    try {
-      const now = new Date().toISOString();
-      await run(supabase.from('questionnaire_sends').update({ resent_at: now, [channelColumn(via)]: now }).eq('id', s.id));
-      setSent((d) => ({ ...d, ['r:' + patient.id]: via }));
-      if (via === 'whatsapp') {
-        const url = whatsappUrl(patient.phone, text);
-        if (win) win.location.href = url; else window.open(url, '_blank');
-      }
-    } catch (err) {
-      win?.close();
-      setError(err);
-    }
-  }
 
   if (!def) {
     return html`
@@ -216,8 +198,8 @@ function SendsTab({ data, reload, goModels, onSent = () => {} }) {
                   const st = sendStatus(last);
                   const when = fmtDate(dateOf(last.sent_at)).slice(0, 5);
                   return st === 'respondido' ? html`<span class="badge badge-green">🟢 Respondido</span> <span class="muted small">(enviado ${when})</span>`
-                    : st === 'pendente' ? html`<span class="badge badge-warn">🟡 Pendente</span> <span class="muted small">(enviado ${when})</span>`
-                    : html`<span class="badge" title="Não respondeu o questionário anterior">⚠️ Sem resposta ao anterior</span> <span class="muted small">(enviado ${when})</span>`;
+                    : st === 'pendente' ? html`<span class="badge badge-warn" title="Ainda no prazo, mas este envio já conta como 2ª tentativa">⚠️ 2ª tentativa</span> <span class="muted small">(o de ${when} ainda está sem resposta; se não responder este, para de receber)</span>`
+                    : html`<span class="badge badge-warn" title="Não respondeu o questionário anterior. Se não responder este também, para de receber até a próxima consulta.">⚠️ 2ª tentativa</span> <span class="muted small">(não respondeu o de ${when}; se não responder este, para de receber)</span>`;
                 })()}</td>
                 <td class="row-actions">
                   ${sent[p.id]
@@ -235,25 +217,6 @@ function SendsTab({ data, reload, goModels, onSent = () => {} }) {
 
     ${plan.noPhone.length > 0 && html`<${PhoneRequest} items=${plan.noPhone} onSaved=${reload} onStop=${stopFor} onCopy=${(p) => sendOne(p, 'copy')} sent=${sent} />`}
 
-    ${plan.reminders.length > 0 && html`
-      <section class="card">
-        <h2 class="card-title">🔔 Lembretes <span class="muted small">(enviado há 3 dias ou mais, ainda sem resposta)</span></h2>
-        <table class="table">
-          <tbody>
-            ${plan.reminders.map((r) => html`
-              <tr>
-                <td><a href=${'#/paciente/' + r.patient.id}>${r.patient.name}</a><${CopyName} name=${r.patient.name} patient=${r.patient} /></td>
-                <td class="muted small">enviado em ${fmtDate(dateOf(r.send.sent_at))}</td>
-                <td class="row-actions">
-                  ${sent['r:' + r.patient.id]
-                    ? html`<span class="badge badge-green">✓ Lembrete enviado${sent['r:' + r.patient.id] === 'copy' ? ' (copiado)' : ''}</span>`
-                    : html`<button class="btn btn-sm" title="Copia o lembrete para colar no chat da Nutrium e já marca como enviado" onClick=${() => remind(r, 'copy')}>📋 Copiar lembrete</button>
-                      <button class="btn btn-sm" disabled=${!whatsappNumber(r.patient.phone)} onClick=${() => remind(r)}>📲 WhatsApp</button>`}
-                </td>
-              </tr>`)}
-          </tbody>
-        </table>
-      </section>`}
 
     ${plan.autoPaused.length > 0 && html`
       <section class="card">
@@ -330,7 +293,7 @@ function PhoneRequest({ items, onSaved, onStop, onCopy, sent = {} }) {
 // ---------------------------------------------------------------- Log
 
 
-/** Taxa de resposta geral, efeito do lembrete e taxa por paciente. */
+/** Taxa de resposta geral (todos os envios), por envio (1º / 2ª tentativa) e por paciente. */
 function StatsCard({ data }) {
   const today = todayISO();
   const first = useMemo(() => data.sends.map((s) => dateOf(s.sent_at)).sort()[0] || today, [data]);
@@ -362,24 +325,20 @@ function StatsCard({ data }) {
       ${st.total === 0 && html`<p class="muted">Nenhum envio neste período.</p>`}
       ${st.total > 0 && html`
         <div class="stats">
-          <div class="stat stat-main"><div class="stat-label">Taxa de resposta</div><div class="stat-value">${pctText(st.rate)}</div>
-            <div class="stat-sub">${st.answered} de ${st.closed} questionário(s)</div></div>
-          <div class="stat"><div class="stat-label">Responderam depois do lembrete</div><div class="stat-value">${pctText(st.reminderRate)}</div>
-            <div class="stat-sub">${st.answeredAfterReminder} de ${st.reminders} lembrete(s)</div></div>
+          <div class="stat stat-main" title="De todos os questionários enviados no período (1º envio e 2ª tentativa), quantos foram respondidos.">
+            <div class="stat-label">Taxa de resposta geral</div><div class="stat-value">${pctText(st.rateAll)}</div>
+            <div class="stat-sub">${st.answeredAll} respondido(s) de ${st.total} enviado(s)</div></div>
+          <div class="stat" title="1º envio depois da consulta (ou depois de um respondido) e 2ª tentativa (o anterior ficou sem resposta).">
+            <div class="stat-label">Por envio</div>
+            <div class="stat-value small-value">1º: ${pctText(st.first.rate)} · 2ª: ${pctText(st.second.rate)}</div>
+            <div class="stat-sub">1º: ${st.first.answered} de ${st.first.sent} · 2ª tentativa: ${st.second.answered} de ${st.second.sent}</div></div>
           <div class="stat" title="Do momento em que o paciente abre o link até enviar as respostas (valor típico: metade preenche mais rápido, metade mais devagar).">
             <div class="stat-label">Tempo para preencher</div><div class="stat-value small-value">${st.fillCount ? durationText(st.fillMedianHours) : '–'}</div>
             <div class="stat-sub">${st.fillCount ? `de abrir o link a enviar · ${st.fillCount} resposta(s)` : 'conta a partir das próximas respostas'}</div></div>
-          <div class="stat" title="Do envio da mensagem até a resposta (valor típico). Inclui o tempo até o paciente ver a mensagem.">
-            <div class="stat-label">Tempo até responder</div><div class="stat-value small-value">${durationText(st.medianHours)}</div>
-            <div class="stat-sub">do envio da mensagem até a resposta</div></div>
           <div class="stat"><div class="stat-label">Em aberto</div><div class="stat-value">${st.open}</div>
             <div class="stat-sub">enviados há menos de 7 dias</div></div>
         </div>
-        <p class="muted small">
-          ${st.reminders > 0
-            ? `O lembrete recuperou ${st.answeredAfterReminder} resposta(s): sem ele, a taxa seria ${pctText(st.closed ? Math.round((st.answeredWithoutReminder / st.closed) * 100) : null)}.`
-            : 'Ainda não há lembretes enviados neste período para medir o efeito.'}${' '}Os questionários enviados há menos de 7 dias e ainda sem resposta ficam fora da conta.
-        </p>
+        <p class="muted small">A taxa geral conta todos os enviados no período, inclusive os ${st.open} ainda no prazo (menos de 7 dias). Quem não responde a 2ª tentativa para de receber até a próxima consulta.</p>
         ${perPatient.length > 0 && html`
           <button class="btn btn-sm btn-ghost" onClick=${() => setShowPer(!showPer)}>${showPer ? '▾' : '▸'} Taxa por paciente (${perPatient.length}, menor taxa primeiro)</button>
           ${showPer && html`<table class="table">
@@ -417,6 +376,7 @@ function SentList({ data }) {
   const inWhen = (s) => when === 'all' || (when === 'hoje' ? dateOf(s.sent_at) === today : daysBetween(dateOf(s.sent_at), today) < Number(when));
   const sends = data.sends.map((x) => (patch[x.id] ? { ...x, ...patch[x.id] } : x));
   const inPeriod = sends.filter(inWhen);
+  const secondIds = useMemo(() => secondTryIds(data.sends), [data]);
   const matches = (x, k) => (k === 'todos' ? true : statusOf(x) === k);
   const count = (k) => inPeriod.filter((x) => matches(x, k)).length;
   const rows = inPeriod.filter((x) => matches(x, status));
@@ -427,7 +387,7 @@ function SentList({ data }) {
     const text = fillMessage(message, p.name, formLink(s.token, via));
     if (via === 'whatsapp') window.open(whatsappUrl(p.phone, text), '_blank');
     else {
-      await deliverNutrium({ name: p.name, kind: s.resent_at ? 'questionario_lembrete' : 'questionario', text });
+      await deliverNutrium({ name: p.name, kind: 'questionario', text });
       setCopied(s.id);
       setTimeout(() => setCopied((x) => (x === s.id ? null : x)), 3000);
     }
@@ -470,7 +430,7 @@ function SentList({ data }) {
                 return html`
                   <tr>
                     <td>${p ? html`<a href=${'#/paciente/' + p.id}>${p.name}</a><${CopyName} name=${p.name} patient=${p} />` : '—'}<div class="muted small">${qById.get(s.questionnaire_id)?.name || ''}</div></td>
-                    <td>${sent === today ? 'hoje' : fmtDate(sent)}${s.resent_at ? html` <span class="muted small">(lembrete ${fmtDate(dateOf(s.resent_at))})</span>` : ''}
+                    <td>${sent === today ? 'hoje' : fmtDate(sent)}${secondIds.has(s.id) ? html` <span class="badge badge-warn" title="O questionário anterior ficou sem resposta">2ª tentativa</span>` : ''}
                       <div>${chan(s)}</div></td>
                     <td>
                       ${st === 'respondido'
@@ -689,7 +649,6 @@ function ConfigTab({ data, reload }) {
   const [freq, setFreq] = useState(String(data.settings.questionnaire_frequency_days || DEFAULT_FREQUENCY));
   const [start, setStart] = useState(data.settings.questionnaire_start_date || DEFAULT_START_DATE);
   const [msg, setMsg] = useState(data.settings.whatsapp_message || DEFAULT_MESSAGE);
-  const [rem, setRem] = useState(data.settings.whatsapp_reminder || DEFAULT_REMINDER);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState(null);
 
@@ -698,13 +657,12 @@ function ConfigTab({ data, reload }) {
     const f = Number(freq);
     if (!Number.isInteger(f) || f < 1 || f > 60) return setError(new Error('A frequência deve ser um número de dias entre 1 e 60.'));
     const hasLink = (t) => /\[(link|inserir link do question[aá]rio)\]/i.test(t);
-    if (!hasLink(msg) || !hasLink(rem)) return setError(new Error('As mensagens precisam ter [Link] no lugar onde vai o link do questionário.'));
+    if (!hasLink(msg)) return setError(new Error('A mensagem precisa ter [Link] no lugar onde vai o link do questionário.'));
     try {
       await run(supabase.from('app_settings').upsert([
         { key: 'questionnaire_frequency_days', value: f },
         { key: 'questionnaire_start_date', value: start || DEFAULT_START_DATE },
         { key: 'whatsapp_message', value: msg },
-        { key: 'whatsapp_reminder', value: rem },
       ]));
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
@@ -719,21 +677,19 @@ function ConfigTab({ data, reload }) {
       <h2 class="card-title">Frequência</h2>
       <label class="adjust-row">Enviar a cada <input type="number" min="1" max="60" value=${freq} onInput=${(e) => setFreq(e.target.value)} /> dias, contados a partir da última consulta ou do último questionário.</label>
       <label class="adjust-row">Começar a contar a partir de <input type="date" style="width:auto" value=${start} onInput=${(e) => setStart(e.target.value)} /> <span class="muted small">(só recebe questionário quem foi atendido a partir desta data; o primeiro envio sai ${freq} dias depois da consulta)</span></label>
-      <p class="muted small">Envia N dias depois da última consulta ou do último questionário, até a véspera da próxima consulta; no dia da consulta não envia. A consulta zera a contagem. Quem não responde 2 seguidos para de receber até a próxima consulta. Quem não responde em 3 dias aparece na lista de lembretes.</p>
+      <p class="muted small">Envia N dias depois da última consulta ou do último questionário, até a véspera da próxima consulta; no dia da consulta não envia. A consulta zera a contagem. Se o paciente não responde, o envio seguinte aparece como “2ª tentativa”; quem não responde a 2ª tentativa para de receber até a próxima consulta.</p>
     </section>
     <section class="card">
       <h2 class="card-title">Mensagem do WhatsApp</h2>
       <p class="muted small">Use <strong>[Nome]</strong> para o primeiro nome do paciente e <strong>[Link]</strong> para o link do questionário.</p>
       <${AutoText} rows=${8} value=${msg} onInput=${setMsg} />
-      <h3 class="calc-step">Mensagem do lembrete</h3>
-      <${AutoText} rows=${4} value=${rem} onInput=${setRem} />
       <h3 class="calc-step">Como fica</h3>
       <div class="quote">${fillMessage(msg, 'Maria Silva', formLink('exemplo-de-link'))}</div>
       <${ErrorBox} error=${error} />
       <div class="actions" style="justify-content:flex-start">
         <button class="btn btn-primary" onClick=${save}>💾 Salvar</button>
         ${saved && html`<span class="muted small">✓ Salvo</span>`}
-        <button class="btn btn-ghost btn-sm" onClick=${() => { setMsg(DEFAULT_MESSAGE); setRem(DEFAULT_REMINDER); }}>Voltar ao texto original</button>
+        <button class="btn btn-ghost btn-sm" onClick=${() => setMsg(DEFAULT_MESSAGE)}>Voltar ao texto original</button>
       </div>
     </section>`;
 }

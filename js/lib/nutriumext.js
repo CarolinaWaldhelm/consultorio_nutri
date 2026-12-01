@@ -16,7 +16,6 @@ export const DEFAULT_SUBJECTS = {
 };
 export const SUBJECT_LABELS = {
   questionario: 'Questionário semanal',
-  questionario_lembrete: 'Lembrete do questionário (3 dias)',
   consulta_lembrete: 'Lembrete de consulta',
   retorno: 'Mensagem de retorno (sem consulta remarcada)',
   cancelou: 'Quem cancelou a consulta',

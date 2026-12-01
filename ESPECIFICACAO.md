@@ -448,14 +448,14 @@ Outras regras:
 
 | Regra | Valor |
 |---|---|
-| Lembrete para pendentes | após 3 dias sem resposta, aparece na lista de lembretes (um por envio; mantido por decisão da nutricionista) |
+| Lembrete para pendentes | **retirado** (01/12/2026, a pedido). No lugar: o envio seguinte de quem não respondeu aparece em "Envios de hoje" como **⚠️ 2ª tentativa**; se a 2ª também ficar sem resposta, para de receber até a próxima consulta (lista ⛔). Nos enviados, a marca "2ª tentativa". |
 | Pausa manual por paciente | na ficha (seção Questionários) |
 | Link vence | quando é respondido ou quando o próximo questionário é enviado |
 
 ### 4.3 Envio semiautomático pelo WhatsApp (número pessoal)
 
 - **Página Questionários: três abas** — **📨 Envios e respostas** (tudo numa página só, de cima para baixo:
-  📊 Taxa de resposta → 📨 Envios de hoje + 🔔 Lembretes + telefones/pausados → 📋 Questionários enviados),
+  📊 Taxa de resposta → 📨 Envios de hoje + telefones/pausados → 📋 Questionários enviados),
   **🧩 Modelos** e **⚙️ Mensagem e frequência**.
 - **📋 Questionários enviados**: lista de quem já recebeu, com período `[Hoje | 7 dias | 30 dias | Tudo]` (padrão 7 dias)
   e situação `[Todos | 🟢 Respondidos | 🟡 Pendentes | ⚪ Sem resposta]` com as contagens (**Pendente** = enviado há menos
@@ -572,16 +572,16 @@ Aviso na tela inicial: "N pacientes com consulta amanhã para lembrar".
 
 - No topo de "Envios e respostas" (acima dos envios de hoje), com o mesmo seletor de período das estatísticas dos lembretes
   (`[30 dias | 90 dias | Por mês (de… até…) | Desde o início]`):
-  - **taxa de resposta** (respondidos ÷ questionários "fechados": respondidos, vencidos ou enviados há 7+ dias;
-    os em aberto ficam fora e aparecem separados);
-  - **efeito do lembrete**: quantos responderam depois do lembrete e qual seria a taxa sem ele;
+  - **taxa de resposta geral** (a pedido, 01/12/2026): de **todos** os questionários enviados no período (1º envio e
+    2ª tentativa, inclusive os ainda no prazo), quantos foram respondidos;
+  - **por envio**: taxa do 1º envio e da **2ª tentativa** (envio cujo anterior do mesmo paciente, até 10 dias antes,
+    ficou sem resposta);
   - **tempo para preencher** (valor típico/mediana, de quando o paciente **abre o link** até enviar; a abertura fica em
-    `questionnaire_sends.opened_at`, gravada pelo `get_questionnaire`, por isso só conta a partir de 01/12/2026) e
-    **tempo até responder** (mediana, do envio da mensagem até a resposta: inclui o tempo até o paciente ver a
-    mensagem, por isso dá horas). A antiga "média de resposta" (que dava ~7 h e parecia tempo de preenchimento) saiu;
-  - **taxa por paciente**, da menor para a maior, recolhida em `▸ Taxa por paciente` (10 visíveis, "Mostrar todos").
-- Na ficha (seção Questionários): taxa do paciente, tempo típico e respostas depois do lembrete.
-- Serve para a nutricionista avaliar, com dados, se o lembrete e a regra de envio estão funcionando.
+    `questionnaire_sends.opened_at`, gravada pelo `get_questionnaire`, por isso só conta a partir de 01/12/2026);
+  - em aberto (enviados há menos de 7 dias);
+  - **taxa por paciente** (respondidos ÷ fechados), da menor para a maior, recolhida em `▸ Taxa por paciente`.
+  - **Saíram** (a pedido): efeito do lembrete e "tempo até responder" (do envio até a resposta).
+- Na ficha (seção Questionários): taxa do paciente e quanto tempo costuma levar para preencher.
 
 ### 4.5 Log de disparos e respostas
 

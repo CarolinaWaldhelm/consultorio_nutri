@@ -2,7 +2,7 @@
 import { html, useState, useMemo } from '../lib/preact.js';
 import { supabase, run } from '../lib/db.js';
 import { fmtDate } from '../lib/util.js';
-import { dateOf, responseStats, durationLabel } from '../lib/questionnaires.js';
+import { dateOf, responseStats, durationLabel, durationText } from '../lib/questionnaires.js';
 import { MetricChart } from './charts.js';
 import { AnswersView } from './questionnaires.js';
 
@@ -43,7 +43,7 @@ export function QuestionnaireCard({ patient, responses, questionnaires, sends, o
         </span>
       </div>
       ${stats.closed > 0 && html`
-        <p class="small"><strong>Taxa de resposta: ${stats.rate}%</strong> <span class="muted">(${stats.answered} de ${stats.closed} questionário(s)${stats.medianHours != null ? ` · costuma responder ${durationLabel(stats.medianHours)}` : ''}${stats.reminders ? ` · ${stats.answeredAfterReminder} de ${stats.reminders} depois do lembrete` : ''})</span></p>`}
+        <p class="small"><strong>Taxa de resposta: ${stats.rate}%</strong> <span class="muted">(${stats.answered} de ${stats.closed} questionário(s)${stats.fillCount ? ` · costuma preencher em ${durationText(stats.fillMedianHours)}` : ''})</span></p>`}
       ${pending && html`<p class="muted small">🟡 Questionário enviado em ${fmtDate(dateOf(pending.sent_at))}, aguardando resposta.</p>`}
       ${!responses.length && html`<p class="muted">Nenhum questionário respondido ainda.</p>`}
       ${last && html`

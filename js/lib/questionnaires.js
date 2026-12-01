@@ -96,11 +96,8 @@ export function planSends({ patients, sends, soonIds, frequency = DEFAULT_FREQUE
     const mine = byPatient.get(p.id) || [];
     const sinceConsult = mine.filter((s) => dateOf(s.created_at) >= p.last_consult);
 
-    // Lembrete: enviado há 3+ dias, sem resposta, link ainda válido, sem lembrete anterior.
+    // (Lembrete de questionário foi retirado a pedido: no lugar dele vai o 2º envio, sinalizado como "2ª tentativa".)
     const open = sinceConsult.find((s) => !s.answered_at && !s.expired_at);
-    if (open && !open.resent_at && daysBetween(dateOf(open.sent_at), today) >= REMIND_AFTER_DAYS && !soonIds.has(p.id)) {
-      reminders.push({ patient: p, send: open });
-    }
 
     // Próximo envio: 7 dias depois do último questionário enviado (desde a consulta) ou, se ainda não houve
     // nenhum, 7 dias depois da última consulta.
@@ -118,15 +115,14 @@ export function planSends({ patients, sends, soonIds, frequency = DEFAULT_FREQUE
     }
     if (soonIds.has(p.id)) { soon.push({ patient: p }); continue; }
     if (!whatsappNumber(p.phone)) { noPhone.push({ patient: p }); continue; }
-    due.push({ patient: p, anchor, fromSend: !!lastSend, previousOpen: open || null });
+    // 2ª tentativa: o questionário anterior (desde a consulta) não foi respondido. Se este também não for, para de receber.
+    due.push({ patient: p, anchor, fromSend: !!lastSend, previousOpen: open || null, secondTry: !!lastSend && !lastSend.answered_at, previousSend: lastSend || null });
   }
 
-  // Quem já parou de receber (2 sem resposta) aparece só na lista própria, não nos lembretes.
-  const pausedIds = new Set(autoPaused.map((x) => x.patient.id));
   const byName = (a, b) => a.patient.name.localeCompare(b.patient.name);
   return {
     due: due.sort(byName), noPhone: noPhone.sort(byName), autoPaused: autoPaused.sort(byName), soon: soon.sort(byName),
-    reminders: reminders.filter((r) => !pausedIds.has(r.patient.id)).sort(byName),
+    reminders: [],
   };
 }
 
@@ -145,7 +141,22 @@ export { dateOf };
  * 7 dias ou mais. Os ainda em aberto aparecem separados, para não puxar a taxa para baixo à toa.
  * sinceISO: só envios a partir dessa data (ou null para todos).
  */
-export function responseStats(sends, { sinceISO = null, untilISO = null, today = todayISO() } = {}) {
+/** Envios que são 2ª tentativa: o envio anterior do mesmo paciente (até 10 dias antes) não foi respondido. */
+export function secondTryIds(sends) {
+  const by = new Map();
+  for (const s of sends) { if (!by.has(s.patient_id)) by.set(s.patient_id, []); by.get(s.patient_id).push(s); }
+  const out = new Set();
+  for (const list of by.values()) {
+    list.sort((a, b) => a.sent_at.localeCompare(b.sent_at));
+    for (let i = 1; i < list.length; i++) {
+      const prev = list[i - 1];
+      if (!prev.answered_at && daysBetween(dateOf(prev.sent_at), dateOf(list[i].sent_at)) <= 10) out.add(list[i].id);
+    }
+  }
+  return out;
+}
+
+export function responseStats(sends, { sinceISO = null, untilISO = null, today = todayISO(), second = null } = {}) {
   const list = sends.filter((s) => (!sinceISO || dateOf(s.sent_at) >= sinceISO) && (!untilISO || dateOf(s.sent_at) <= untilISO));
   const closed = list.filter((s) => s.answered_at || s.expired_at || daysBetween(dateOf(s.sent_at), today) >= 7);
   const answered = closed.filter((s) => s.answered_at);
@@ -162,7 +173,15 @@ export function responseStats(sends, { sinceISO = null, untilISO = null, today =
     .map((s) => (new Date(s.answered_at) - new Date(s.opened_at)) / 36e5).sort((a, b) => a - b);
   const fmid = Math.floor(fill.length / 2);
   const fillMedian = !fill.length ? null : fill.length % 2 ? fill[fmid] : (fill[fmid - 1] + fill[fmid]) / 2;
+  // Taxa geral: de todos os questionários enviados no período (1º envio e 2ª tentativa), quantos foram respondidos.
+  const sec = second || secondTryIds(sends);
+  const tries = (k) => { const l = list.filter((s) => sec.has(s.id) === (k === 2)); return { sent: l.length, answered: l.filter((s) => s.answered_at).length }; };
+  const t1 = tries(1), t2 = tries(2);
   return {
+    answeredAll: list.filter((s) => s.answered_at).length,
+    rateAll: pct(list.filter((s) => s.answered_at).length, list.length),
+    first: { ...t1, rate: pct(t1.answered, t1.sent) },
+    second: { ...t2, rate: pct(t2.answered, t2.sent) },
     fillCount: fill.length,
     fillMedianHours: fillMedian,
     total: list.length,
