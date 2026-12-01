@@ -377,8 +377,11 @@ responde com o nível e a justificativa, e a nutricionista clica no nível na te
   fora). **Da primeira à penúltima folha:** rodapé simples (uma linha: nome · profissão · CRN · Instagram · contato) e
   o número da página. **Na última folha:** só a assinatura com os pontinhos coloridos, no pé da folha.
 - **Combinados** (opção "Combinados da última consulta"): o campo "Combinados / Conduta" da consulta mais recente que o
-  tenha preenchido, com a data, logo depois da mensagem. Dividido **por parágrafo** (linha em branco): se não couber na
-  folha, só o que sobrou vai para a próxima; o quadro bege fecha no pé da folha e reabre no topo da seguinte.
+  tenha preenchido, com a data, logo depois da mensagem. Dividido **linha por linha**: se não couber na folha, só o que
+  sobrou vai para a próxima; o quadro bege fecha no pé da folha e reabre no topo da seguinte.
+- **Textos longos (Combinados e Recomendações) quebram linha por linha**, não por parágrafo: listas com "-" sem linha em
+  branco entre os itens também continuam na folha seguinte. Uma linha que termina em ":" (subtítulo) não fica sozinha
+  no pé da folha: vai junto com a linha seguinte.
 - **Questionários semanais:** com **uma resposta só**, a resposta completa (cada pergunta e a resposta; escala como
   "4 (de 0 a 5)"); com **várias**: gráficos de linha das escalas; **quadro da evolução semanal** das perguntas de
   múltipla escolha (uma linha por pergunta, uma coluna por semana, as 8 mais recentes; a **primeira opção** de cada

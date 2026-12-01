@@ -114,14 +114,15 @@ function Report({ data, parts, message, brand }) {
   const lastCombo = [...(data.consultations || [])].sort((a, b) => b.date.localeCompare(a.date)).find((c) => c.anamnesis?.combinados?.trim());
   if (parts.combinados && lastCombo) {
     add('h-combo', h2(C.olive, 'Combinados'), { keepNext: true });
-    // Um bloco por parágrafo: o que não couber continua na folha seguinte (em vez de pular o texto inteiro).
+    // Um bloco por linha: o que não couber continua na folha seguinte (em vez de pular o texto inteiro).
     // O quadro bege fecha no pé da folha e reabre no topo da próxima.
-    const pars = lastCombo.anamnesis.combinados.trim().split(/\n\s*\n/);
-    pars.forEach((par, k) => {
-      const first = k === 0, lastPar = k === pars.length - 1;
+    const lines = textLines(lastCombo.anamnesis.combinados);
+    lines.forEach((ln, k) => {
+      const first = k === 0, lastLn = k === lines.length - 1;
       add('combo-' + k, null, {
-        render: (pageTop, pageEnd) => html`<div class=${'rpt-combo' + (first ? ' first' : ' cont') + (lastPar ? ' last' : '')
-          + (!first && pageTop ? ' cut-top' : '') + (!lastPar && pageEnd ? ' cut-bottom' : '')}>${first && html`<div class="rpt-combo-date">Consulta de ${fmtDate(lastCombo.date)}</div>`}${par.trim()}</div>`,
+        keepNext: ln.keep && !lastLn, cutPad: first && lastLn ? 0 : CUT,
+        render: (pageTop, pageEnd) => html`<div class=${'rpt-combo' + (first ? ' first' : ' cont') + (lastLn ? ' last' : '') + (ln.gap ? ' gap' : '')
+          + (!first && pageTop ? ' cut-top' : '') + (!lastLn && pageEnd ? ' cut-bottom' : '')}>${first && html`<div class="rpt-combo-date">Consulta de ${fmtDate(lastCombo.date)}</div>`}${ln.t}</div>`,
       });
     });
   }
@@ -137,7 +138,9 @@ function Report({ data, parts, message, brand }) {
         add('rec-cat-' + r.id, html`<div class="rpt-rec-cat">${r.category || 'Outras'}</div>`, { keepNext: true });
       }
       add('rec-t-' + r.id, html`<div class="rpt-rec-title">${r.title}</div>`, { keepNext: true });
-      r.body.trim().split(/\n\s*\n/).forEach((par, k, all) => add('rec-' + r.id + '-' + k, html`<div class=${'rpt-rec-body' + (k === all.length - 1 ? ' last' : '')}>${par.trim()}</div>`));
+      const lines = textLines(r.body);
+      lines.forEach((ln, k) => add('rec-' + r.id + '-' + k, html`<div class=${'rpt-rec-body' + (ln.gap ? ' gap' : '') + (k === lines.length - 1 ? ' last' : '')}>${ln.t}</div>`,
+        { keepNext: ln.keep && k < lines.length - 1 }));
     });
   }
   if (parts.questions && (data.responses || []).length > 0) {
@@ -239,7 +242,7 @@ function Report({ data, parts, message, brand }) {
   if (!pages) {
     return html`
       <div class="rpt rpt-measure" ref=${measure}>
-        ${blocks.filter((b) => !b.row).map((b) => html`<div data-b class="rpt-block" key=${b.key}>${b.render ? b.render(true, false) : b.el}</div>`)}
+        ${blocks.filter((b) => !b.row).map((b) => html`<div data-b class="rpt-block" key=${b.key}>${b.render ? b.render(false, false) : b.el}</div>`)}
         <div data-rows class="rpt-block"><table class="rpt-table">${cols}${thead}<tbody>${blocks.filter((b) => b.row).map((b) => b.el)}</tbody></table></div>
         <div data-sig class="rpt-block">${sig}</div>
       </div>`;
@@ -277,6 +280,21 @@ function Report({ data, parts, message, brand }) {
 const MM = 96 / 25.4;
 const AVAIL = (297 - 14 - 20) * MM;
 const SIG_BOTTOM = 8 * MM; // a assinatura fica 8 mm acima da borda de baixo da última folha
+const CUT = 12; // px de respiro quando o quadro dos Combinados fecha no pé ou reabre no topo da folha
+
+/** Quebra um texto em linhas (cada linha vira um bloco, para o que não couber continuar na folha seguinte).
+ *  gap = havia linha em branco antes; keep = a linha termina em ":" (é um subtítulo e não fica sozinha no pé da folha). */
+function textLines(text) {
+  const out = [];
+  let gap = false;
+  for (const raw of String(text || '').trim().split('\n')) {
+    const t = raw.trimEnd();
+    if (!t.trim()) { gap = true; continue; }
+    out.push({ t, gap: gap && out.length > 0, keep: /:\s*$/.test(t) });
+    gap = false;
+  }
+  return out;
+}
 
 /** Distribui os blocos nas folhas. Devolve [[índices da folha 1], [folha 2], …]. */
 function paginate(blocks, hs, theadH, sigH) {
@@ -290,7 +308,9 @@ function paginate(blocks, hs, theadH, sigH) {
     // Títulos (de seção, de grupo) não ficam sozinhos no pé da folha: vão juntos até o primeiro bloco de conteúdo.
     let need = h;
     for (let j = i; blocks[j].keepNext && j + 1 < blocks.length; j++) need += cost(j + 1, !!blocks[j].row);
-    if (cur().length && used + need > AVAIL) { pages.push([]); used = 0; h = cost(i, false); }
+    // Pedaços de quadro (Combinados): se a folha virar aqui, o quadro ganha um respiro para fechar/reabrir.
+    const pad = blocks[i].cutPad || 0;
+    if (cur().length && used + need + pad > AVAIL) { pages.push([]); used = 0; h = cost(i, false) + pad; }
     cur().push(i);
     used += h;
   }
