@@ -39,12 +39,40 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   // ---- Número do perfil de cada paciente na Nutrium (aprendido sozinho) ----
   if (msg.type === 'find') { findProfile(msg.name).then((id) => reply({ id })); return true; }
   if (msg.type === 'pair') {
-    chrome.storage.session.set({ pair: { name: msg.name, pid: msg.pid, siteTab: _sender.tab && _sender.tab.id, at: Date.now() } })
-      .then(() => chrome.storage.local.get(['listUrl', 'badPaths']))
-      .then(({ listUrl, badPaths }) => openNutrium(listUrl && !(badPaths || []).includes(listUrl) && listUrl !== 'https://app.nutrium.com/patients' ? listUrl : HOME));
+    // Procura sozinha: abre as conversas, busca o nome no "Enviar para" e tenta o perfil com o número encontrado.
+    chrome.storage.session.set({ pair: { name: msg.name, pid: msg.pid, siteTab: _sender.tab && _sender.tab.id, at: Date.now(), mode: 'lookup', claimed: false } })
+      .then(() => openNutrium(NUTRIUM));
     return false;
   }
-  if (msg.type === 'pair-peek') { getPair().then((p) => reply(p ? { name: p.name } : null)); return true; }
+  if (msg.type === 'pair-peek') { getPair().then((p) => reply(p ? { name: p.name, mode: p.mode, claimed: p.claimed, cands: p.cands || null } : null)); return true; }
+  if (msg.type === 'pair-claim') {
+    getPair().then(async (p) => {
+      if (!p || p.mode !== 'lookup' || p.claimed) return reply(false);
+      await chrome.storage.session.set({ pair: { ...p, claimed: true } });
+      reply(true);
+    });
+    return true;
+  }
+  // Números para testar como perfil: vai para o primeiro; os outros ficam para depois.
+  if (msg.type === 'pair-cands' || msg.type === 'pair-next') {
+    getPair().then(async (p) => {
+      if (!p) return reply(null);
+      const list = msg.type === 'pair-cands' ? (msg.cands || []) : (p.cands || []);
+      const next = list[0];
+      // Sem número para testar: passa a esperar que ela abra o perfil (lista de pacientes ou página inicial).
+      if (!next) {
+        await chrome.storage.session.set({ pair: { ...p, mode: 'manual', cands: [] } });
+        const { listUrl, badPaths } = await chrome.storage.local.get(['listUrl', 'badPaths']);
+        const url = listUrl && !(badPaths || []).includes(listUrl) && listUrl !== 'https://app.nutrium.com/patients' ? listUrl : HOME;
+        if (_sender.tab) chrome.tabs.update(_sender.tab.id, { url });
+        return reply({ manual: true });
+      }
+      await chrome.storage.session.set({ pair: { ...p, mode: 'try', cands: list.slice(1) } });
+      if (_sender.tab) chrome.tabs.update(_sender.tab.id, { url: `https://app.nutrium.com/patients/${next}/information` });
+      reply({ id: next });
+    });
+    return true;
+  }
   if (msg.type === 'learn') { learnProfile(msg).then(reply); return true; }
   // Página de onde ela entrou num perfil (normalmente a lista de pacientes): vira o lugar que o 👤 abre.
   if (msg.type === 'bad-path') {
@@ -130,7 +158,14 @@ async function select2Pick(name) {
   const choice = box && (box.querySelector('a.select2-choice') || box);
   const focusser = box && box.querySelector('.select2-focusser');
   notes.push(`jQuery: ${jqs.map((j) => j.fn.jquery + (j.fn.select2 ? '+s2' : '')).join(',') || 'nenhum'}${expandos.length ? ` · dados no campo: ${expandos.join(',')}` : ''} · Select2 achado: ${inst ? 'sim' : 'não'}`);
-  const done = (ok, extra) => ({ ok, err: ok ? '' : [extra, ...notes].filter(Boolean).join(' · ') });
+  // Números ligados ao paciente escolhido (valor do campo e números dos dados do resultado): um deles costuma ser o do perfil.
+  const idsOf = () => {
+    const out = [String(el.value || '')];
+    try { const d = inst && inst.data && inst.data(); if (d && typeof d === 'object') for (const v of Object.values(d)) if (/^\d{3,}$/.test(String(v))) out.push(String(v)); } catch (_) {}
+    try { const o = el.selectedOptions && el.selectedOptions[0]; if (o) for (const v of Object.values(o.dataset || {})) if (/^\d{3,}$/.test(String(v))) out.push(String(v)); } catch (_) {}
+    return [...new Set(out.filter((x) => /^\d+$/.test(x)))];
+  };
+  const done = (ok, extra) => ({ ok, ids: ok ? idsOf() : [], err: ok ? '' : [extra, ...notes].filter(Boolean).join(' · ') });
 
   const chosenText = () => (box && box.querySelector('.select2-chosen') || {}).textContent || '';
   const isOk = () => !!el.value && match(chosenText() || '');

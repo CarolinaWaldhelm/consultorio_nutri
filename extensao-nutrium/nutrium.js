@@ -25,7 +25,40 @@ async function start() {
   } finally { running = false; }
 }
 start();
-chrome.runtime.onMessage.addListener((msg) => { if (msg.type === 'go') { start(); watchProfile(); } });
+lookup();
+chrome.runtime.onMessage.addListener((msg) => { if (msg.type === 'go') { start(); lookup(); watchProfile(); } });
+
+/** 👤 de um paciente ainda desconhecido: abre o "Enviar mensagem", busca o nome no "Enviar para" e vai para o perfil
+ *  com o número encontrado (a página do perfil confere o nome antes de guardar). */
+let looking = false;
+async function lookup() {
+  if (looking || !location.hostname.endsWith('nutrium.com') || profileId()) return;
+  looking = true;
+  try {
+    const p = await chrome.runtime.sendMessage({ type: 'pair-peek' });
+    if (!p || p.mode !== 'lookup' || p.claimed) return;
+    const top = window === window.top;
+    if (top) toast(`Consultório Nutri: procurando ${p.name} na Nutrium…`, false, true);
+    const open = await waitFor(findOpenButton, 30000);
+    if (!open) return;
+    if (!(await chrome.runtime.sendMessage({ type: 'pair-claim' }))) return;
+    toast(`Consultório Nutri: procurando ${p.name} na Nutrium…`, false, true);
+    press(open);
+    if (!(await waitFor(findModal, 3000))) open.click();
+    if (!(await waitFor(findModal, 10000))) { await chrome.runtime.sendMessage({ type: 'pair-cands', cands: [] }); return; }
+    await sleep(900);
+    lastIds = [];
+    const picked = await pickPatient(p.name);
+    let ids = lastIds.slice();
+    const sel = findModal() && findModal().querySelector('select[name*="recipient"], input[name*="recipient"]');
+    if (picked && sel && /^\d+$/.test(sel.value) && !ids.includes(sel.value)) ids.unshift(sel.value);
+    if (!picked) ids = [];
+    if (!ids.length) toast(`Consultório Nutri: não achei ${p.name} na busca. Abra o perfil dele(a) e eu guardo o link.`, true, true);
+    await chrome.runtime.sendMessage({ type: 'pair-cands', cands: ids.slice(0, 4) });
+  } catch (_) {
+    chrome.runtime.sendMessage({ type: 'pair-cands', cands: [] });
+  } finally { looking = false; }
+}
 
 // ---------- Aprender o número do perfil de cada paciente ----------
 // Ao abrir o perfil de um paciente (…/patients/NÚMERO/…), anota o número junto com os nomes do topo da página.
@@ -49,7 +82,7 @@ async function learnHere() {
       await chrome.runtime.sendMessage({ type: 'bad-path', path: location.pathname + location.search });
       if (pair) { location.replace('/'); return; }
     }
-    if (pair && learnedPath !== location.pathname) { learnedPath = location.pathname; toast(`Consultório Nutri: abra o perfil de ${pair.name} e eu guardo o link para as próximas vezes.`, false, true); }
+    if (pair && pair.mode === 'manual' && learnedPath !== location.pathname) { learnedPath = location.pathname; toast(`Consultório Nutri: abra o perfil de ${pair.name} e eu guardo o link para as próximas vezes.`, false, true); }
     return;
   }
   if (learnedPath === location.pathname) return;
@@ -63,13 +96,25 @@ async function learnHere() {
   for (let i = 0; i < 24; i++) { // espera a página mostrar o nome (até ~12 s)
     names = nameLines();
     has = !!want && norm(document.body.innerText).includes(want);
+    if (isErrorPage() && i >= 2) break;
     if ((names.length && (!want || has)) || (i >= 6 && names.length && !want)) break;
     await sleep(500);
+  }
+  if (isErrorPage()) { // esse número não é um perfil
+    if (pair && pair.mode === 'try') {
+      const n = await chrome.runtime.sendMessage({ type: 'pair-next' });
+      if (n && n.manual) toast(`Consultório Nutri: não consegui abrir o perfil de ${pair.name} sozinha. Abra o perfil dele(a) e eu guardo o link.`, true, true);
+    }
+    return;
   }
   const r = await chrome.runtime.sendMessage({ type: 'learn', id, names, hasPairName: has });
   if (r && r.pairedName) {
     toast(`Guardei o perfil de ${r.pairedName}. Da próxima vez, o 👤 do Consultório abre direto aqui.`);
     if (r.goInfo && !/\/information/.test(location.pathname)) location.assign(`/patients/${id}/information`);
+  } else if (pair && !has && pair.mode === 'try') {
+    // O número testado não era o perfil dessa pessoa: tenta o próximo (ou passa a esperar que ela abra o perfil).
+    const n = await chrome.runtime.sendMessage({ type: 'pair-next' });
+    if (n && n.manual) toast(`Consultório Nutri: não consegui abrir o perfil de ${pair.name} sozinha. Abra o perfil dele(a) e eu guardo o link.`, true, true);
   } else if (pair && !has) {
     learnedPath = ''; // não era o paciente pedido: continua esperando
     toast(`Consultório Nutri: este não parece ser o perfil de ${pair.name}. Abra o perfil dele(a) e eu guardo o link.`, true, true);
@@ -134,6 +179,7 @@ function fieldNear(root, labelRe, selector) {
 
 // O que aconteceu em cada etapa (vai no "Copiar informações para o Claude").
 const info = {};
+let lastIds = []; // números do paciente escolhido no "Enviar para" (para achar o perfil)
 
 /** Escreve como se fosse digitado (funciona com qualquer framework); se não pegar, usa o jeito direto. */
 function typeInto(el, value) {
@@ -173,6 +219,7 @@ async function pickSelect2(name) {
   }
   // 2º jeito: os comandos do próprio Select2, dentro da página (a Nutrium busca os pacientes no servidor ao digitar).
   const r = await chrome.runtime.sendMessage({ type: 'select2', name });
+  lastIds = (r && r.ids) || [];
   info.select2 += ` · Select2 da página: ${r && r.ok ? 'escolhido' : (r && r.err) || 'não escolhido'}`;
   await sleep(300);
   if (isChosen() || (r && r.ok)) return true;

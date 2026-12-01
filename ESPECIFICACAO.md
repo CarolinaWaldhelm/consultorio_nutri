@@ -765,6 +765,11 @@ vez o botão pede para colar o endereço do perfil (qualquer endereço com `/pat
   lugar que o 👤 abre (`listUrl`; conversas e perfis não contam; um endereço com "patient/client" não é trocado por um sem).
   Versão 1.6.2: página de erro (título "Erro" / "Página não encontrada") nunca vira lista; se o endereço guardado der
   erro, a extensão o esquece (`badPaths`) e, com um pedido aberto, vai para a página inicial mantendo o aviso.
+  **Versão 1.7: procura sozinha.** O 👤 de um paciente desconhecido abre as conversas da Nutrium, abre o "Enviar
+  mensagem", busca o nome no "Enviar para" (mesmo caminho das mensagens) e pega os números ligados ao paciente escolhido
+  (valor do campo e números dos dados do resultado do Select2). Vai para `/patients/<número>/information` e só guarda se a
+  página mostrar o nome pedido; senão tenta o próximo número (até 4) e, sem nenhum, volta ao modo manual ("abra o perfil
+  de Fulano"). Nada é enviado: o quadro de mensagem é só usado para a busca.
 
 Ao lado do **⧉** há o botão **💬**: copia o nome e abre (ou volta para) a aba de conversas da Nutrium
 (`https://app.nutrium.com/professionals/conversations`, sempre a mesma aba, de nome "nutrium"); lá ela cola o nome na
