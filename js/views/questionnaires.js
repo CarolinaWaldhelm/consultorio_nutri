@@ -293,29 +293,18 @@ function PhoneRequest({ items, onSaved, onStop, onCopy, sent = {} }) {
 // ---------------------------------------------------------------- Log
 
 
-/** Taxa de resposta geral (todos os envios), por envio (1º / 2ª tentativa) e por paciente. */
+/** De todos os questionários enviados no período: % respondidos, % pendentes (no prazo) e % sem resposta (fecham 100%).
+ *  A taxa por paciente fica só na ficha do paciente. */
 function StatsCard({ data }) {
   const today = todayISO();
   const first = useMemo(() => data.sends.map((s) => dateOf(s.sent_at)).sort()[0] || today, [data]);
   const [range, picker, pkey] = usePeriod(first, today);
-  const [showAll, setShowAll] = useState(false);
-  const [showPer, setShowPer] = useState(false);
-  const opts = { sinceISO: range.from, untilISO: range.to };
-  const st = useMemo(() => responseStats(data.sends, opts), [data, pkey]);
-  const perPatient = useMemo(() => {
-    const by = new Map();
-    for (const s of data.sends) {
-      if (!by.has(s.patient_id)) by.set(s.patient_id, []);
-      by.get(s.patient_id).push(s);
-    }
-    const names = new Map(data.patients.map((p) => [p.id, p.name]));
-    return [...by].map(([id, list]) => ({ id, name: names.get(id) || '—', ...responseStats(list, opts) }))
-      .filter((r) => r.closed > 0)
-      .sort((a, b) => a.rate - b.rate || b.closed - a.closed || a.name.localeCompare(b.name));
-  }, [data, pkey]);
-  const shown = showAll ? perPatient : perPatient.slice(0, 10);
-  const pctText = (v) => (v == null ? '–' : `${v}%`);
-
+  const st = useMemo(() => responseStats(data.sends, { sinceISO: range.from, untilISO: range.to }), [data, pkey]);
+  const noAnswer = st.closed - st.answered;
+  // Percentuais que somam 100%: o último é o que falta.
+  const pA = st.total ? Math.round((st.answered / st.total) * 100) : 0;
+  const pP = st.total ? Math.round((st.open / st.total) * 100) : 0;
+  const pS = st.total ? 100 - pA - pP : 0;
   return html`
     <section class="card">
       <div class="card-title-row">
@@ -325,34 +314,20 @@ function StatsCard({ data }) {
       ${st.total === 0 && html`<p class="muted">Nenhum envio neste período.</p>`}
       ${st.total > 0 && html`
         <div class="stats">
-          <div class="stat stat-main" title="De todos os questionários enviados no período (1º envio e 2ª tentativa), quantos foram respondidos.">
-            <div class="stat-label">Taxa de resposta geral</div><div class="stat-value">${pctText(st.rateAll)}</div>
-            <div class="stat-sub">${st.answeredAll} respondido(s) de ${st.total} enviado(s)</div></div>
-          <div class="stat" title="1º envio depois da consulta (ou depois de um respondido) e 2ª tentativa (o anterior ficou sem resposta).">
-            <div class="stat-label">Por envio</div>
-            <div class="stat-value small-value">1º: ${pctText(st.first.rate)} · 2ª: ${pctText(st.second.rate)}</div>
-            <div class="stat-sub">1º: ${st.first.answered} de ${st.first.sent} · 2ª tentativa: ${st.second.answered} de ${st.second.sent}</div></div>
+          <div class="stat stat-main" title="De todos os questionários enviados no período, quantos foram respondidos.">
+            <div class="stat-label">Respondidos</div><div class="stat-value">${pA}%</div>
+            <div class="stat-sub">${st.answered} de ${st.total} enviado(s)</div></div>
+          <div class="stat" title="Enviados há menos de 7 dias e ainda sem resposta: ainda podem responder.">
+            <div class="stat-label">Pendentes</div><div class="stat-value">${pP}%</div>
+            <div class="stat-sub">${st.open} ainda no prazo (menos de 7 dias)</div></div>
+          <div class="stat" title="Passaram 7 dias (ou o link venceu) sem resposta.">
+            <div class="stat-label">Sem resposta</div><div class="stat-value">${pS}%</div>
+            <div class="stat-sub">${noAnswer} sem resposta em 7 dias</div></div>
           <div class="stat" title="Do momento em que o paciente abre o link até enviar as respostas (valor típico: metade preenche mais rápido, metade mais devagar).">
             <div class="stat-label">Tempo para preencher</div><div class="stat-value small-value">${st.fillCount ? durationText(st.fillMedianHours) : '–'}</div>
             <div class="stat-sub">${st.fillCount ? `de abrir o link a enviar · ${st.fillCount} resposta(s)` : 'conta a partir das próximas respostas'}</div></div>
-          <div class="stat"><div class="stat-label">Em aberto</div><div class="stat-value">${st.open}</div>
-            <div class="stat-sub">enviados há menos de 7 dias</div></div>
         </div>
-        <p class="muted small">A taxa geral conta todos os enviados no período, inclusive os ${st.open} ainda no prazo (menos de 7 dias). Quem não responde a 2ª tentativa para de receber até a próxima consulta.</p>
-        ${perPatient.length > 0 && html`
-          <button class="btn btn-sm btn-ghost" onClick=${() => setShowPer(!showPer)}>${showPer ? '▾' : '▸'} Taxa por paciente (${perPatient.length}, menor taxa primeiro)</button>
-          ${showPer && html`<table class="table">
-            <thead><tr><th>Paciente</th><th class="num">Respondidos</th><th class="num">Taxa</th></tr></thead>
-            <tbody>
-              ${shown.map((r) => html`
-                <tr>
-                  <td><a href=${'#/paciente/' + r.id}>${r.name}</a></td>
-                  <td class="num">${r.answered} de ${r.closed}</td>
-                  <td class="num"><span class=${'rate ' + (r.rate >= 70 ? 'rate-good' : r.rate >= 40 ? 'rate-mid' : 'rate-low')}>${r.rate}%</span></td>
-                </tr>`)}
-            </tbody>
-          </table>`}
-          ${showPer && perPatient.length > 10 && html`<button class="btn btn-sm btn-ghost show-more" onClick=${() => setShowAll(!showAll)}>${showAll ? 'Mostrar menos' : `Mostrar todos (${perPatient.length})`}</button>`}`}`}
+        <p class="muted small">Contam todos os questionários enviados no período (inclusive as 2ª tentativas). A taxa de cada paciente fica na ficha dele.</p>`}
     </section>`;
 }
 

@@ -572,15 +572,13 @@ Aviso na tela inicial: "N pacientes com consulta amanhã para lembrar".
 
 - No topo de "Envios e respostas" (acima dos envios de hoje), com o mesmo seletor de período das estatísticas dos lembretes
   (`[30 dias | 90 dias | Por mês (de… até…) | Desde o início]`):
-  - **taxa de resposta geral** (a pedido, 01/12/2026): de **todos** os questionários enviados no período (1º envio e
-    2ª tentativa, inclusive os ainda no prazo), quantos foram respondidos;
-  - **por envio**: taxa do 1º envio e da **2ª tentativa** (envio cujo anterior do mesmo paciente, até 10 dias antes,
-    ficou sem resposta);
+  - de **todos** os questionários enviados no período (1º envio e 2ª tentativa), em quadros separados que **somam 100%**:
+    **Respondidos**, **Pendentes** (menos de 7 dias, ainda no prazo) e **Sem resposta** (7 dias sem resposta ou link
+    vencido); o último é o que falta para 100%, para não dar 99% ou 101% no arredondamento;
   - **tempo para preencher** (valor típico/mediana, de quando o paciente **abre o link** até enviar; a abertura fica em
-    `questionnaire_sends.opened_at`, gravada pelo `get_questionnaire`, por isso só conta a partir de 01/12/2026);
-  - em aberto (enviados há menos de 7 dias);
-  - **taxa por paciente** (respondidos ÷ fechados), da menor para a maior, recolhida em `▸ Taxa por paciente`.
-  - **Saíram** (a pedido): efeito do lembrete e "tempo até responder" (do envio até a resposta).
+    `questionnaire_sends.opened_at`, gravada pelo `get_questionnaire`, por isso só conta a partir de 01/12/2026).
+  - **Saíram** (a pedido): efeito do lembrete, "tempo até responder", taxa por envio (1º / 2ª tentativa), quadro "em
+    aberto" e a taxa por paciente desta página (ela fica só na ficha).
 - Na ficha (seção Questionários): taxa do paciente e quanto tempo costuma levar para preencher.
 
 ### 4.5 Log de disparos e respostas
