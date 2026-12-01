@@ -913,3 +913,6 @@ no `extensao-nutrium/README.md`):
   (**✉️ dd/mm** Nutrium e/ou **📲 dd/mm** WhatsApp; colunas `appointment_reminders.nutrium_at` / `whatsapp_at`) e têm
   **📋 Copiar de novo** e **📲 WhatsApp**, que mandam a mesma mensagem com o mesmo link de confirmação e anotam o canal
   (para mandar pelos dois: copiar para a Nutrium e também pelo WhatsApp).
+- **Links do paciente (questionário e confirmação de consulta) com internet instável** (01/12/2026): ao abrir, a página
+  tenta falar com o banco até 4 vezes (espera 1 s, 2 s e 4 s) antes de mostrar "Não foi possível abrir"; essa tela
+  sugere trocar entre Wi-Fi e dados móveis e tem o botão **"Tentar de novo"**.

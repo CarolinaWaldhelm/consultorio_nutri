@@ -8,6 +8,20 @@ const params = new URLSearchParams(location.search);
 const token = params.get('t') || '';
 const via = ['n', 'w'].includes(params.get('c')) ? params.get('c') : null; // por onde o link foi mandado
 
+// Internet instável no celular do paciente: tenta de novo sozinho (1 s, 2 s, 4 s) antes de mostrar o erro.
+async function rpcRetry(name, args, tries = 4) {
+  let last = null;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const r = await supabase.rpc(name, args);
+      if (!r.error) return r;
+      last = r;
+    } catch (err) { last = { data: null, error: err }; }
+    if (i < tries - 1) await new Promise((res) => setTimeout(res, 1000 * 2 ** i));
+  }
+  return last;
+}
+
 function Done({ icon, title, text }) {
   return html`<div class="form-done"><div class="big">${icon}</div><h1>${title}</h1><p class="muted">${text}</p></div>`;
 }
@@ -19,7 +33,7 @@ function Form() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    supabase.rpc('get_questionnaire', { p_token: token }).then(({ data, error: err }) => {
+    rpcRetry('get_questionnaire', { p_token: token }).then(({ data, error: err }) => {
       if (err) setState({ status: 'error' });
       else setState(data);
     });
@@ -48,7 +62,9 @@ function Form() {
     case 'answered': return html`<${Done} icon="✅" title=${`Tudo certo${name}!`} text="Este questionário já foi respondido. Obrigada!" />`;
     case 'expired': return html`<${Done} icon="⏳" title="Este link expirou" text="Já existe um questionário mais recente, ou este não está mais disponível. Fale com a sua nutricionista." />`;
     case 'ok': break;
-    case 'error': return html`<${Done} icon="📶" title="Não foi possível abrir" text="Verifique a sua internet e abra o link de novo." />`;
+    case 'error': return html`<div class="form-done"><div class="big">📶</div><h1>Não foi possível abrir</h1>
+      <p class="muted">A conexão falhou. Confira a internet (ou troque entre Wi-Fi e dados móveis) e toque em “Tentar de novo”.</p>
+      <p><button type="button" class="btn btn-primary" onClick=${() => location.reload()}>Tentar de novo</button></p></div>`;
     default: return html`<${Done} icon="🔗" title="Link inválido" text="Confira se o link foi copiado inteiro, ou peça um novo à sua nutricionista." />`;
   }
 

@@ -22,6 +22,20 @@ const THANKS = {
   nao_vai: ['🙏', 'Obrigada por avisar', 'Sua nutricionista vai entrar em contato.'],
 };
 
+
+// Internet instável no celular do paciente: tenta de novo sozinho (1 s, 2 s, 4 s) antes de mostrar o erro.
+async function rpcRetry(name, args, tries = 4) {
+  let last = null;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const r = await supabase.rpc(name, args);
+      if (!r.error) return r;
+      last = r;
+    } catch (err) { last = { data: null, error: err }; }
+    if (i < tries - 1) await new Promise((res) => setTimeout(res, 1000 * 2 ** i));
+  }
+  return last;
+}
 function when(date, time) {
   const d = new Date(date + 'T12:00:00Z');
   return `${WEEKDAY[d.getUTCDay()]}, ${date.slice(8, 10)}/${date.slice(5, 7)}${time ? ` às ${time}` : ''}`;
@@ -46,7 +60,7 @@ function Confirm() {
   const [done, setDone] = useState(null);
 
   useEffect(() => {
-    supabase.rpc('get_appointment', { p_token: token }).then(({ data, error: err }) => setSt(err ? { status: 'error' } : data));
+    rpcRetry('get_appointment', { p_token: token }).then(({ data, error: err }) => setSt(err ? { status: 'error' } : data));
   }, []);
 
   async function send(resp) {
@@ -66,7 +80,9 @@ function Confirm() {
   }
 
   if (st.status === 'loading') return html`<div class="loading">Carregando…</div>`;
-  if (st.status === 'error') return html`<${Done} icon="📶" title="Não foi possível abrir" text="Verifique a sua internet e abra o link de novo." />`;
+  if (st.status === 'error') return html`<div class="form-done"><div class="big">📶</div><h1>Não foi possível abrir</h1>
+      <p class="muted">A conexão falhou. Confira a internet (ou troque entre Wi-Fi e dados móveis) e toque em “Tentar de novo”.</p>
+      <p><button type="button" class="btn btn-primary" onClick=${() => location.reload()}>Tentar de novo</button></p></div>`;
   if (st.status !== 'ok') return html`<${Done} icon="🔗" title="Link inválido" text="Confira se o link foi copiado inteiro, ou fale com a sua nutricionista." />`;
 
   if (done) {
