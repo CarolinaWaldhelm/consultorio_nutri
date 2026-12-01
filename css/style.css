@@ -439,6 +439,7 @@ textarea { resize: vertical; min-height: 44px; }
 .copy-name:hover { color: var(--primary-dark); border-color: var(--primary); }
 .copy-name.ok { color: var(--primary-dark); border-color: var(--primary); background: var(--primary-soft); }
 a.copy-name { text-decoration: none; display: inline-block; }
+.copy-name-mini { margin-left: 2px; padding: 0 4px; font-size: .7rem; }
 
 .cal-ev.is-cancelled .cal-ev-name, .cal-chip.is-cancelled .cal-ev-name { text-decoration: line-through; }
 

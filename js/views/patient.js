@@ -209,7 +209,7 @@ function Header({ patient, lastConsult, nextAppt, hasConsultations, onStart, onP
   return html`
     <section class="card patient-head">
       <div class="patient-id">
-        <h1>${patient.name}<${CopyName} name=${patient.name} phone=${patient.phone} /></h1>
+        <h1>${patient.name}<${CopyName} name=${patient.name} phone=${patient.phone} /><${NutriumProfile} patient=${patient} /></h1>
         <div class="muted">
           ${patientCode(patient.code)}
           ${age != null && html` · ${age} anos`}
@@ -414,5 +414,56 @@ function NewConsultationModal({ typeFor, existingDates, onCreate, onClose }) {
           <button class="btn btn-primary" disabled=${busy || !date}>${exists ? 'Abrir consulta' : 'Criar e abrir anotações'}</button>
         </div>
       </form>
+    <//>`;
+}
+
+// Perfil do paciente na Nutrium. A Nutrium identifica o paciente por um número no endereço (…/patients/3293592/…),
+// que não vem na planilha: na primeira vez ela cola o endereço do perfil; depois o botão abre direto a aba Informações.
+const NUTRIUM_PROFILE = (id) => `https://app.nutrium.com/patients/${id}/information`;
+export function nutriumIdFrom(text) {
+  const t = String(text || '').trim();
+  const m = t.match(/nutrium\.com\/(?:professionals\/)?patients\/(\d+)/i) || t.match(/^(\d{4,})$/);
+  return m ? m[1] : null;
+}
+function NutriumProfile({ patient }) {
+  const [id, setId] = useState(patient.nutrium_id || null);
+  const [asking, setAsking] = useState(false);
+  useEffect(() => { setId(patient.nutrium_id || null); }, [patient.id]);
+  return html`
+    ${id
+      ? html`<a class="copy-name" href=${NUTRIUM_PROFILE(id)} target="nutrium" rel="noopener" title="Abrir o perfil na Nutrium (aba Informações)" aria-label=${'Abrir o perfil de ' + patient.name + ' na Nutrium'}>👤</a><button type="button" class="copy-name copy-name-mini" title="Trocar o link do perfil na Nutrium" aria-label="Trocar o link do perfil na Nutrium" onClick=${() => setAsking(true)}>✎</button>`
+      : html`<button type="button" class="copy-name" title="Abrir o perfil na Nutrium (na primeira vez, cole o endereço do perfil)" aria-label=${'Vincular o perfil de ' + patient.name + ' na Nutrium'} onClick=${() => setAsking(true)}>👤</button>`}
+    ${asking && html`<${NutriumLinkModal} patient=${patient} current=${id} onClose=${() => setAsking(false)}
+      onSaved=${(v) => { setId(v); patient.nutrium_id = v; setAsking(false); if (v) window.open(NUTRIUM_PROFILE(v), 'nutrium'); }} />`}`;
+}
+function NutriumLinkModal({ patient, current, onClose, onSaved }) {
+  const [text, setText] = useState(current ? NUTRIUM_PROFILE(current) : '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const nid = nutriumIdFrom(text);
+  async function save(v) {
+    setBusy(true); setError(null);
+    try { await run(supabase.from('patients').update({ nutrium_id: v }).eq('id', patient.id)); onSaved(v); }
+    catch (err) {
+      setBusy(false);
+      setError(/nutrium_id/.test(err?.message || '') ? new Error('Falta atualizar o banco: copie todo o supabase/schema.sql do GitHub, cole no SQL Editor do Supabase e clique em Run. Depois aperte Ctrl + Shift + R.') : err);
+    }
+  }
+  return html`
+    <${Modal} title="Perfil na Nutrium" onClose=${onClose}>
+      <ol class="small">
+        <li><a href="https://app.nutrium.com/patients" target="nutrium" rel="noopener">Abra a Nutrium</a> e entre no perfil de <b>${patient.name}</b>.</li>
+        <li>Clique na barra de endereço lá em cima, copie o endereço (Ctrl + C) e cole aqui (Ctrl + V).</li>
+      </ol>
+      <${Field} label="Endereço do perfil na Nutrium">
+        <input value=${text} onInput=${(e) => setText(e.target.value)} placeholder="https://app.nutrium.com/patients/1234567/information" autofocus />
+      <//>
+      ${text.trim() && !nid && html`<p class="small" style="color:var(--danger, #b4532a)">Não reconheci esse endereço. Ele precisa ter "/patients/" e um número.</p>`}
+      <${ErrorBox} error=${error} />
+      <div class="actions">
+        ${current && html`<button class="btn btn-ghost" disabled=${busy} onClick=${() => save(null)}>Apagar link</button>`}
+        <button class="btn" onClick=${onClose}>Cancelar</button>
+        <button class="btn btn-primary" disabled=${busy || !nid} onClick=${() => save(nid)}>${busy ? 'Salvando…' : 'Salvar e abrir'}</button>
+      </div>
     <//>`;
 }

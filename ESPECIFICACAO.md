@@ -750,6 +750,10 @@ Recomendações · Condutas · Importar Nutrium · ⚙️ Configurações. O lin
 ## Copiar o nome do paciente
 Na **ficha do paciente**, depois do 💬 vem o botão **📲**: abre a conversa no WhatsApp (`https://wa.me/<número>`),
 sem mensagem escrita. Só aparece quando o paciente tem telefone cadastrado.
+Depois vem o **👤**: abre o **perfil do paciente na Nutrium, na aba Informações**
+(`https://app.nutrium.com/patients/<número>/information`, na aba "nutrium"). O número não vem na planilha: na primeira
+vez o botão pede para colar o endereço do perfil (qualquer endereço com `/patients/<número>`), e ele fica guardado em
+`patients.nutrium_id`. O **✎** ao lado troca ou apaga o link.
 
 Ao lado do **⧉** há o botão **💬**: copia o nome e abre (ou volta para) a aba de conversas da Nutrium
 (`https://app.nutrium.com/professionals/conversations`, sempre a mesma aba, de nome "nutrium"); lá ela cola o nome na

@@ -35,6 +35,8 @@ alter table public.patients add column if not exists snooze_until date;
 alter table public.patients add column if not exists return_msg_at date;
 -- "Perdi este paciente" (sem acesso à Nutrium / sem como contatar): sai do alerta e das listas até marcar consulta de novo
 alter table public.patients add column if not exists lost_at date;
+-- Número do paciente na Nutrium (do endereço …/patients/NÚMERO/…), para o botão que abre o perfil dele lá
+alter table public.patients add column if not exists nutrium_id text;
 
 -- ---------- Consultas registradas no software (com anamnese) ----------
 create table if not exists public.consultations (
