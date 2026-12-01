@@ -9,7 +9,7 @@ import { dateOf } from '../lib/questionnaires.js';
 import { Modal } from './common.js';
 import { MARKER, markerOf, labGroup, labOrder, referenceFor, referenceStatus, ageAt } from '../lib/labs.js';
 import { MetricChart } from './charts.js';
-import { seriesOf, fmtNum } from './body.js';
+import { seriesOf, fmtNum, composition, fatDeltaText } from './body.js';
 
 function bodySeries(measurements) {
   return METRICS.filter((m) => m.key !== 'altura').map((m) => ({ m, points: seriesOf(measurements, m.key) })).filter((s) => s.points.length >= 2);
@@ -62,30 +62,17 @@ function Report({ data, parts, message, brand }) {
   const qs = questionSeries(data.responses || [], data.questionnaires || []);
   const labs = labTable(data.labResults || [], patient.sex, patient.birth_date);
   const since = firstDate(data);
-  // Resumo em números: peso atual, variação desde a primeira medida, IMC e cintura.
+  // Resumo em números (a pedido, só o principal): peso, IMC e, se houver, gordura e massa muscular com a variação.
   const peso = seriesOf(measurements, 'peso');
-  const cint = seriesOf(measurements, 'cintura');
   // Composição: % de gordura e kg de gordura (um calcula o outro com o peso do mesmo dia) e massa muscular
   // (a esquelética da bioimpedância; sem ela, a massa magra).
-  const pesoOn = (d) => (peso.find((x) => x.date === d) || {}).value;
-  const fatDates = [...new Set([...seriesOf(measurements, 'gordura_pct'), ...seriesOf(measurements, 'massa_gorda')].map((x) => x.date))].sort();
-  const fatPct = seriesOf(measurements, 'gordura_pct'), fatKg = seriesOf(measurements, 'massa_gorda');
-  const fat = fatDates.map((d) => {
-    const pct = (fatPct.find((x) => x.date === d) || {}).value, kg = (fatKg.find((x) => x.date === d) || {}).value, wt = pesoOn(d);
-    return { date: d, pct: pct ?? (kg != null && wt ? (kg / wt) * 100 : null), kg: kg ?? (pct != null && wt ? (pct * wt) / 100 : null) };
-  }).filter((x) => x.pct != null || x.kg != null);
-  const mmKey = seriesOf(measurements, 'massa_muscular').length ? 'massa_muscular' : 'massa_magra';
-  const mm = seriesOf(measurements, mmKey);
-  const mmLabel = mmKey === 'massa_muscular' ? 'Massa muscular' : 'Massa magra';
+  const { fat, mm, mmLabel } = composition(measurements);
   const f0 = fat[0], f1 = fat[fat.length - 1];
   // Um quadrinho por medida: valor atual em destaque e, logo abaixo, a variação desde a 1ª medida (etiqueta pequena).
   const short = (d) => fmtDate(d).replace(/\/(\d{2})(\d{2})$/, '/$2'); // 10/06/2026 → 10/06/26
   const since0 = (d) => `<s>desde ${short(d)}`; // <s> separa o número (negrito) do "desde" (discreto)
   // Variação da gordura em kg e no percentual (escrito "+1,1%", a pedido; sem "p.p.").
-  const fatDelta = fat.length >= 2 && [
-    f1.kg != null && f0.kg != null && `${sign(f1.kg - f0.kg)} kg`,
-    f1.pct != null && f0.pct != null && `${sign(f1.pct - f0.pct)}%`,
-  ].filter(Boolean).join(' · ');
+  const fatDelta = fatDeltaText(fat);
   const tiles = [
     w && { label: 'Peso', value: `${fmtNum(w.value)} kg`,
       delta: peso.length >= 2 ? `${sign(peso[peso.length - 1].value - peso[0].value)} kg ${since0(peso[0].date)}` : null, sub: peso.length >= 2 ? null : short(w.date) },
@@ -95,8 +82,6 @@ function Report({ data, parts, message, brand }) {
       delta: fatDelta ? `${fatDelta} ${since0(f0.date)}` : null, sub: fatDelta ? null : short(f1.date) },
     mm.length && { label: mmLabel, value: `${fmtNum(mm[mm.length - 1].value, 1)} kg`,
       delta: mm.length >= 2 ? `${sign(mm[mm.length - 1].value - mm[0].value)} kg ${since0(mm[0].date)}` : null, sub: mm.length >= 2 ? null : short(mm[mm.length - 1].date) },
-    !f1 && !mm.length && cint.length >= 2 && { label: 'Cintura', value: `${fmtNum(cint[cint.length - 1].value)} cm`,
-      delta: `${sign(cint[cint.length - 1].value - cint[0].value)} cm ${since0(cint[0].date)}` },
   ].filter(Boolean);
   const footer = [brand.report_name, brand.report_title, brand.report_crn && `CRN ${brand.report_crn}`, brand.report_instagram, brand.report_contact].filter(Boolean);
   const dots = html`<div class="rpt-dots" aria-hidden="true">${[C.terra, C.olive, C.blue, C.mustard, C.red, C.green].map((c) => html`<i style=${'background:' + c}></i>`)}</div>`;

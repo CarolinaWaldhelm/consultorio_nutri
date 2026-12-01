@@ -21,6 +21,29 @@ export function seriesOf(measurements, key) {
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)).map((m) => ({ date: m.date, value: Number(m.value), source: m.source }));
 }
 
+/** Gordura (% e kg; um calcula o outro com o peso do mesmo dia) e massa muscular (esquelética; sem ela, massa magra).
+ *  Usado nos quadrinhos da ficha e do relatório. */
+export function composition(measurements) {
+  const peso = seriesOf(measurements, 'peso');
+  const pesoOn = (d) => (peso.find((x) => x.date === d) || {}).value;
+  const fatPct = seriesOf(measurements, 'gordura_pct'), fatKg = seriesOf(measurements, 'massa_gorda');
+  const fatDates = [...new Set([...fatPct, ...fatKg].map((x) => x.date))].sort();
+  const fat = fatDates.map((d) => {
+    const pct = (fatPct.find((x) => x.date === d) || {}).value, kg = (fatKg.find((x) => x.date === d) || {}).value, wt = pesoOn(d);
+    return { date: d, pct: pct ?? (kg != null && wt ? (kg / wt) * 100 : null), kg: kg ?? (pct != null && wt ? (pct * wt) / 100 : null) };
+  }).filter((x) => x.pct != null || x.kg != null);
+  const mmKey = seriesOf(measurements, 'massa_muscular').length ? 'massa_muscular' : 'massa_magra';
+  const mm = seriesOf(measurements, mmKey);
+  return { peso, fat, mm, mmLabel: mmKey === 'massa_muscular' ? 'Massa muscular' : 'Massa magra' };
+}
+const signed = (n, digits = 1) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmtNum(Math.abs(n), digits)}`;
+/** Texto da variação da gordura: "−4,4 kg · −3,5%". */
+export function fatDeltaText(fat) {
+  if (fat.length < 2) return '';
+  const f0 = fat[0], f1 = fat[fat.length - 1];
+  return [f1.kg != null && f0.kg != null && `${signed(f1.kg - f0.kg)} kg`, f1.pct != null && f0.pct != null && `${signed(f1.pct - f0.pct)}%`].filter(Boolean).join(' · ');
+}
+
 export function BodyCard({ measurements, age, onAdd, onEdit, onDeleted }) {
   const [showHistory, setShowHistory] = useState(false);
   const weight = latestOf(measurements, 'peso');
@@ -31,8 +54,11 @@ export function BodyCard({ measurements, age, onAdd, onEdit, onDeleted }) {
     () => METRICS.filter((m) => m.key !== 'altura').map((m) => ({ m, points: seriesOf(measurements, m.key) })).filter((s) => s.points.length >= 2),
     [measurements],
   );
-  const latestOthers = METRICS.filter((m) => !['peso', 'altura'].includes(m.key))
-    .map((m) => ({ m, last: latestOf(measurements, m.key) })).filter((x) => x.last);
+  // Quadrinhos só com o principal (a pedido): peso, IMC e, se houver, gordura e massa muscular com a variação.
+  // As outras medidas (altura, cintura, busto…) ficam nos gráficos.
+  const { fat, mm, mmLabel } = useMemo(() => composition(measurements), [measurements]);
+  const f0 = fat[0], f1 = fat[fat.length - 1];
+  const fatDelta = fatDeltaText(fat);
 
   // Histórico agrupado por data + origem.
   const groups = useMemo(() => {
@@ -64,10 +90,13 @@ export function BodyCard({ measurements, age, onAdd, onEdit, onDeleted }) {
       ${measurements.length > 0 && html`
         <div class="stats">
           ${weight && html`<div class="stat"><div class="stat-label">Peso</div><div class="stat-value">${fmtNum(weight.value)} kg</div><div class="stat-sub">${fmtDate(weight.date)} · ${SOURCE_LABEL[weight.source]}</div></div>`}
-          ${height && html`<div class="stat"><div class="stat-label">Altura</div><div class="stat-value">${fmtNum(height.value)} cm</div><div class="stat-sub">${fmtDate(height.date)} · ${SOURCE_LABEL[height.source]}</div></div>`}
           ${bmiValue && html`<div class="stat"><div class="stat-label">IMC</div><div class="stat-value">${fmtNum(bmiValue, 1)}</div><div class="stat-sub">${classifyBMI(bmiValue, age)}${age >= 60 ? ' (critério para idosos)' : ''}</div></div>`}
-          ${latestOthers.map(({ m, last }) => html`
-            <div class="stat"><div class="stat-label">${m.label}</div><div class="stat-value">${fmtNum(last.value)} ${m.unit === 'nível' ? '' : m.unit}</div><div class="stat-sub">${fmtDate(last.date)}</div></div>`)}
+          ${f1 && html`<div class="stat"><div class="stat-label">Gordura</div>
+            <div class="stat-value">${f1.pct != null ? `${fmtNum(f1.pct, 1)} %` : `${fmtNum(f1.kg, 1)} kg`}${f1.pct != null && f1.kg != null ? html`<span class="muted small"> · ${fmtNum(f1.kg, 1)} kg</span>` : ''}</div>
+            <div class="stat-sub">${fatDelta ? html`<strong>${fatDelta}</strong> desde ${fmtDate(f0.date)}` : fmtDate(f1.date)}</div></div>`}
+          ${mm.length > 0 && html`<div class="stat"><div class="stat-label">${mmLabel}</div>
+            <div class="stat-value">${fmtNum(mm[mm.length - 1].value, 1)} kg</div>
+            <div class="stat-sub">${mm.length >= 2 ? html`<strong>${signed(mm[mm.length - 1].value - mm[0].value)} kg</strong> desde ${fmtDate(mm[0].date)}` : fmtDate(mm[mm.length - 1].date)}</div></div>`}
         </div>
 
         ${series.length === 0 && html`<p class="muted small" style="margin-top:12px">Os gráficos de evolução aparecem quando houver pelo menos 2 registros da mesma medida.</p>`}

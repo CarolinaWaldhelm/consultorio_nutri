@@ -204,6 +204,7 @@ Em todos os casos, aparece uma tela de revisão com os valores antes de salvar.
 
 - Básicas: peso (kg), altura (cm). O IMC é calculado.
 - Circunferências (cm): busto, cintura, quadril, abdômen, braço, coxa.
+- **Quadrinhos da ficha** (a pedido, iguais aos do PDF): só **Peso**, **IMC** e, se houver, **Gordura** (% · kg, com a variação em kg e %) e **Massa muscular** (com a variação). Altura, cintura, busto e as demais medidas aparecem só nos gráficos.
 - **Editar medidas anteriores:** no "Histórico de medições" da ficha, cada registro tem **✏️ Editar**, que abre a mesma tabela já preenchida (para completar, ex.: incluir o busto, ou corrigir). Registro feito no software: o antigo é trocado inteiro (campo apagado some; data trocada não deixa cópia). Registro vindo da Nutrium: o original fica guardado e o novo, da consulta, passa a valer.
 - Bioimpedância: % gordura, massa gorda (kg), massa magra (kg), massa muscular esquelética (kg),
   água corporal (%), gordura visceral (nível), TMB do aparelho (kcal).
@@ -373,7 +374,7 @@ responde com o nível e a justificativa, e a nutricionista clica no nível na te
 - **Identidade visual** (a pedido, inspirada na logo: tons claros, verde-oliva, terracota, azul-lavanda, mostarda e
   creme): cabeçalho com a **logo**, "Relatório de acompanhamento nutricional", nome do paciente em fonte serifada,
   idade, "acompanhamento desde" e data de emissão; fileira de pontinhos nas cores da logo; mensagem em destaque;
-  **resumo em números** numa fileira de 4 quadrinhos compactos: **Peso**, **IMC** (com classificação), **Gordura** (% · kg) e **Massa muscular** (esquelética da bioimpedância; sem ela, massa magra). Cada um traz o valor atual em destaque e, embaixo, uma etiqueta com a variação desde a 1ª medida (ex.: "−4,4 kg · −3,5% desde 10/06/26"; a variação do percentual de gordura aparece como "%", sem "p.p."); kg de gordura calculados com o peso do mesmo dia quando só há o %, e vice-versa. Sem gordura nem massa muscular, entra a Cintura; gráficos com bordas
+  **resumo em números** numa fileira de 4 quadrinhos compactos: **Peso**, **IMC** (com classificação), **Gordura** (% · kg) e **Massa muscular** (esquelética da bioimpedância; sem ela, massa magra). Cada um traz o valor atual em destaque e, embaixo, uma etiqueta com a variação desde a 1ª medida (ex.: "−4,4 kg · −3,5% desde 10/06/26"; a variação do percentual de gordura aparece como "%", sem "p.p."); kg de gordura calculados com o peso do mesmo dia quando só há o %, e vice-versa. Sem gordura nem massa muscular, ficam só Peso e IMC (cintura, busto etc. só nos gráficos); gráficos com bordas
   suaves; **exames em tabela** agrupada (último resultado e o anterior, verde dentro da referência e terracota ↑↓
   fora). **Da primeira à penúltima folha:** rodapé simples (uma linha: nome · profissão · CRN · Instagram · contato) e
   o número da página. **Na última folha:** só a assinatura com os pontinhos coloridos, no pé da folha.
