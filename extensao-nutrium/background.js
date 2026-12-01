@@ -2,16 +2,18 @@
 // "Enviar mensagem". Nada é enviado sozinho: quem clica em enviar é a nutricionista.
 const NUTRIUM = 'https://app.nutrium.com/professionals/conversations';
 const MAX_AGE = 2 * 60 * 1000; // pedidos com mais de 2 minutos são descartados
+const PATIENTS = 'https://app.nutrium.com/patients';
+const PAIR_AGE = 10 * 60 * 1000; // "entre no perfil de Fulano" vale por 10 minutos
 
-async function openNutrium() {
+async function openNutrium(url = NUTRIUM) {
   const tabs = await chrome.tabs.query({ url: 'https://app.nutrium.com/*' });
   let tab;
   if (tabs.length) {
     tab = tabs[0];
-    await chrome.tabs.update(tab.id, { active: true, url: NUTRIUM });
+    await chrome.tabs.update(tab.id, { active: true, url });
     await chrome.windows.update(tab.windowId, { focused: true });
   } else {
-    tab = await chrome.tabs.create({ url: NUTRIUM });
+    tab = await chrome.tabs.create({ url });
   }
   // Reforço: quando a aba terminar de carregar, avisa a página (caso ela não tenha recarregado).
   const onUpdated = (id, info) => {
@@ -34,6 +36,15 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     return false;
   }
   if (msg.type === 'peek') { getPending().then(reply); return true; }
+  // ---- Número do perfil de cada paciente na Nutrium (aprendido sozinho) ----
+  if (msg.type === 'find') { findProfile(msg.name).then((id) => reply({ id })); return true; }
+  if (msg.type === 'pair') {
+    chrome.storage.session.set({ pair: { name: msg.name, pid: msg.pid, siteTab: _sender.tab && _sender.tab.id, at: Date.now() } })
+      .then(() => openNutrium(PATIENTS));
+    return false;
+  }
+  if (msg.type === 'pair-peek') { getPair().then((p) => reply(p ? { name: p.name } : null)); return true; }
+  if (msg.type === 'learn') { learnProfile(msg).then(reply); return true; }
   // A primeira parte da página que achar o botão "Enviar mensagem" assume o pedido (as outras ficam quietas).
   if (msg.type === 'claim') {
     getPending().then(async (p) => {
@@ -172,4 +183,41 @@ async function select2Pick(name) {
     await sleep(400);
   }
   return done(isOk(), `resultado achado, mas não ficou escolhido (valor: ${el.value ? 'sim' : 'não'})`);
+}
+
+// ---------- Perfis da Nutrium ----------
+// Guardado só neste computador (chrome.storage.local): número do perfil → nomes que aparecem no topo da página dele.
+const normName = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+async function getProfiles() { const { profiles } = await chrome.storage.local.get('profiles'); return profiles || {}; }
+async function getPair() {
+  const { pair } = await chrome.storage.session.get('pair');
+  return pair && Date.now() - pair.at < PAIR_AGE ? pair : null;
+}
+// "Fulano da Silva" bate com a linha "fulano da silva" ou "fulano da silva standard" (nome seguido de etiqueta).
+const nameHits = (cand, name) => cand === name || cand.startsWith(name + ' ');
+async function findProfile(name) {
+  const want = normName(name);
+  if (!want) return null;
+  const profiles = await getProfiles();
+  const ids = Object.keys(profiles);
+  // Linhas que aparecem em muitos perfis (o nome da própria nutricionista, menus) não identificam ninguém.
+  const freq = {};
+  for (const id of ids) for (const c of new Set(profiles[id].names || [])) freq[c] = (freq[c] || 0) + 1;
+  const hits = ids.filter((id) => (profiles[id].names || []).some((c) => nameHits(c, want) && (freq[c] < 3 || ids.length < 3)));
+  if (hits.length === 1) return hits[0];
+  if (hits.length > 1) return hits.sort((a, b) => (profiles[b].at || 0) - (profiles[a].at || 0))[0]; // o visto por último
+  return null;
+}
+async function learnProfile({ id, names, hasPairName }) {
+  if (!/^\d+$/.test(String(id))) return {};
+  const profiles = await getProfiles();
+  profiles[id] = { names: (names || []).slice(0, 15), at: Date.now() };
+  const keys = Object.keys(profiles);
+  if (keys.length > 4000) keys.sort((a, b) => profiles[a].at - profiles[b].at).slice(0, keys.length - 4000).forEach((k) => delete profiles[k]);
+  await chrome.storage.local.set({ profiles });
+  const pair = await getPair();
+  if (!pair || !hasPairName) return {};
+  await chrome.storage.session.remove('pair');
+  if (pair.siteTab != null) chrome.tabs.sendMessage(pair.siteTab, { type: 'nutrium-id', pid: pair.pid, id: String(id) }).catch(() => {});
+  return { pairedName: pair.name, goInfo: true };
 }

@@ -23,3 +23,9 @@ Não apague a pasta depois: o Chrome usa a extensão a partir dela.
 
 Baixe o projeto de novo, substitua a pasta `extensao-nutrium` pela nova e, em `chrome://extensions`, clique no
 botão de **recarregar** (↻) da extensão.
+
+## Perfil do paciente na Nutrium (versão 1.6)
+
+Sempre que você abre o perfil de um paciente na Nutrium, a extensão anota o número dele (fica só neste computador).
+Na ficha do Consultório, o botão 👤 passa a abrir direto o perfil, na aba Informações. Se a extensão ainda não
+conhece o paciente, o 👤 abre a Nutrium: entre no perfil da pessoa uma vez e pronto.

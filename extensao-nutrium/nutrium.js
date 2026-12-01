@@ -25,7 +25,49 @@ async function start() {
   } finally { running = false; }
 }
 start();
-chrome.runtime.onMessage.addListener((msg) => { if (msg.type === 'go') start(); });
+chrome.runtime.onMessage.addListener((msg) => { if (msg.type === 'go') { start(); watchProfile(); } });
+
+// ---------- Aprender o número do perfil de cada paciente ----------
+// Ao abrir o perfil de um paciente (…/patients/NÚMERO/…), anota o número junto com os nomes do topo da página.
+// Se o Consultório pediu ("entre no perfil de Fulano"), avisa o site e leva para a aba Informações.
+const NAME_LINE = /^[A-ZÀ-Ý][A-Za-zÀ-ÿ'’.-]+(?: [A-Za-zÀ-ÿ'’.-]+){1,8}$/;
+const profileId = () => { const m = location.pathname.match(/^\/(?:professionals\/)?patients\/(\d+)(?:\/|$)/); return m ? m[1] : null; };
+function nameLines() {
+  const lines = ((document.body && document.body.innerText) || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 80);
+  return [...new Set(lines.filter((l) => l.length <= 80 && NAME_LINE.test(l)).map(norm))].slice(0, 15);
+}
+let learnedPath = '';
+async function learnHere() {
+  if (window !== window.top || !location.hostname.endsWith('nutrium.com')) return;
+  const id = profileId();
+  const pair = await chrome.runtime.sendMessage({ type: 'pair-peek' });
+  if (!id) {
+    if (pair && learnedPath !== location.pathname) { learnedPath = location.pathname; toast(`Consultório Nutri: abra o perfil de ${pair.name} e eu guardo o link para as próximas vezes.`, false, true); }
+    return;
+  }
+  if (learnedPath === location.pathname) return;
+  learnedPath = location.pathname;
+  const want = pair ? norm(pair.name) : '';
+  let names = [], has = false;
+  for (let i = 0; i < 24; i++) { // espera a página mostrar o nome (até ~12 s)
+    names = nameLines();
+    has = !!want && norm(document.body.innerText).includes(want);
+    if ((names.length && (!want || has)) || (i >= 6 && names.length && !want)) break;
+    await sleep(500);
+  }
+  const r = await chrome.runtime.sendMessage({ type: 'learn', id, names, hasPairName: has });
+  if (r && r.pairedName) {
+    toast(`Guardei o perfil de ${r.pairedName}. Da próxima vez, o 👤 do Consultório abre direto aqui.`);
+    if (r.goInfo && !/\/information/.test(location.pathname)) location.assign(`/patients/${id}/information`);
+  } else if (pair && !has) {
+    learnedPath = ''; // não era o paciente pedido: continua esperando
+    toast(`Consultório Nutri: este não parece ser o perfil de ${pair.name}. Abra o perfil dele(a) e eu guardo o link.`, true, true);
+  }
+}
+function watchProfile() { learnHere().catch(() => {}); }
+watchProfile();
+// A Nutrium pode trocar de página sem recarregar: confere o endereço de vez em quando.
+if (window === window.top) { let last = location.pathname; setInterval(() => { if (location.pathname !== last) { last = location.pathname; watchProfile(); } }, 1000); }
 
 /** O quadro "Enviar mensagem": o pedaço da página que tem "Enviar para", "Assunto" e a caixa de mensagem. */
 function findModal() {

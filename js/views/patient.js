@@ -425,16 +425,58 @@ export function nutriumIdFrom(text) {
   const m = t.match(/nutrium\.com\/(?:professionals\/)?patients\/(\d+)/i) || t.match(/^(\d{4,})$/);
   return m ? m[1] : null;
 }
+// Com a extensão 1.6+, o número é aprendido sozinho: a extensão anota o perfil sempre que ela abre um paciente na Nutrium.
+const learnable = () => !!document.documentElement.dataset.cnNutriumLearn;
+const saveNutriumId = (pid, v) => run(supabase.from('patients').update({ nutrium_id: v }).eq('id', pid));
+// Resposta da extensão depois de "entre no perfil de Fulano": salva mesmo se ela já saiu da ficha.
+window.addEventListener('message', (e) => {
+  const d = e.data;
+  if (e.source !== window || !d || d.source !== 'consultorio-nutri-ext' || d.type !== 'nutrium-id' || !d.pid || !d.id) return;
+  saveNutriumId(d.pid, d.id).catch(() => {});
+  window.dispatchEvent(new CustomEvent('cn-nutrium-id', { detail: { pid: d.pid, id: d.id } }));
+});
+function askExtension(name) {
+  return new Promise((resolve) => {
+    const req = Math.random().toString(36).slice(2);
+    const on = (e) => {
+      const d = e.data;
+      if (e.source !== window || !d || d.source !== 'consultorio-nutri-ext' || d.type !== 'nutrium-found' || d.req !== req) return;
+      window.removeEventListener('message', on); resolve(d.id || null);
+    };
+    window.addEventListener('message', on);
+    window.postMessage({ source: 'consultorio-nutri', type: 'nutrium-find', name, req }, location.origin);
+    setTimeout(() => { window.removeEventListener('message', on); resolve(null); }, 3000);
+  });
+}
 function NutriumProfile({ patient }) {
   const [id, setId] = useState(patient.nutrium_id || null);
   const [asking, setAsking] = useState(false);
-  useEffect(() => { setId(patient.nutrium_id || null); }, [patient.id]);
+  const [waiting, setWaiting] = useState(false);
+  const learned = (v) => { setId(v); patient.nutrium_id = v; setWaiting(false); };
+  useEffect(() => {
+    setId(patient.nutrium_id || null);
+    setWaiting(false);
+    const on = (e) => { if (e.detail.pid === patient.id) learned(e.detail.id); };
+    window.addEventListener('cn-nutrium-id', on);
+    // Ainda sem número: pergunta à extensão se ela já viu o perfil desse paciente.
+    if (!patient.nutrium_id && learnable()) {
+      askExtension(patient.name).then((v) => { if (v && !patient.nutrium_id) saveNutriumId(patient.id, v).then(() => learned(v)).catch(() => {}); });
+    }
+    return () => window.removeEventListener('cn-nutrium-id', on);
+  }, [patient.id]);
+  function openUnknown() {
+    if (!learnable()) { setAsking(true); return; }
+    setWaiting(true);
+    window.postMessage({ source: 'consultorio-nutri', type: 'nutrium-pair', name: patient.name, pid: patient.id }, location.origin);
+  }
   return html`
     ${id
-      ? html`<a class="copy-name" href=${NUTRIUM_PROFILE(id)} target="nutrium" rel="noopener" title="Abrir o perfil na Nutrium (aba Informações)" aria-label=${'Abrir o perfil de ' + patient.name + ' na Nutrium'}>👤</a><button type="button" class="copy-name copy-name-mini" title="Trocar o link do perfil na Nutrium" aria-label="Trocar o link do perfil na Nutrium" onClick=${() => setAsking(true)}>✎</button>`
-      : html`<button type="button" class="copy-name" title="Abrir o perfil na Nutrium (na primeira vez, cole o endereço do perfil)" aria-label=${'Vincular o perfil de ' + patient.name + ' na Nutrium'} onClick=${() => setAsking(true)}>👤</button>`}
+      ? html`<a class="copy-name" href=${NUTRIUM_PROFILE(id)} target="nutrium" rel="noopener" title="Abrir o perfil na Nutrium (aba Informações)" aria-label=${'Abrir o perfil de ' + patient.name + ' na Nutrium'}>👤</a>`
+      : html`<button type="button" class=${'copy-name' + (waiting ? ' ok' : '')} title=${learnable() ? 'Abrir a Nutrium: entre no perfil deste paciente uma vez e a extensão guarda o link' : 'Abrir o perfil na Nutrium (na primeira vez, cole o endereço do perfil)'}
+          aria-label=${'Vincular o perfil de ' + patient.name + ' na Nutrium'} onClick=${openUnknown}>${waiting ? '👤 abra o perfil na Nutrium…' : '👤'}</button>`}
+    <button type="button" class="copy-name copy-name-mini" title="Colar ou trocar o link do perfil na Nutrium" aria-label="Colar ou trocar o link do perfil na Nutrium" onClick=${() => setAsking(true)}>✎</button>
     ${asking && html`<${NutriumLinkModal} patient=${patient} current=${id} onClose=${() => setAsking(false)}
-      onSaved=${(v) => { setId(v); patient.nutrium_id = v; setAsking(false); if (v) window.open(NUTRIUM_PROFILE(v), 'nutrium'); }} />`}`;
+      onSaved=${(v) => { learned(v); setAsking(false); if (v) window.open(NUTRIUM_PROFILE(v), 'nutrium'); }} />`}`;
 }
 function NutriumLinkModal({ patient, current, onClose, onSaved }) {
   const [text, setText] = useState(current ? NUTRIUM_PROFILE(current) : '');
@@ -443,7 +485,7 @@ function NutriumLinkModal({ patient, current, onClose, onSaved }) {
   const nid = nutriumIdFrom(text);
   async function save(v) {
     setBusy(true); setError(null);
-    try { await run(supabase.from('patients').update({ nutrium_id: v }).eq('id', patient.id)); onSaved(v); }
+    try { await saveNutriumId(patient.id, v); onSaved(v); }
     catch (err) {
       setBusy(false);
       setError(/nutrium_id/.test(err?.message || '') ? new Error('Falta atualizar o banco: copie todo o supabase/schema.sql do GitHub, cole no SQL Editor do Supabase e clique em Run. Depois aperte Ctrl + Shift + R.') : err);

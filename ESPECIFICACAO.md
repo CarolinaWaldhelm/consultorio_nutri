@@ -754,6 +754,12 @@ Depois vem o **👤**: abre o **perfil do paciente na Nutrium, na aba Informaç�
 (`https://app.nutrium.com/patients/<número>/information`, na aba "nutrium"). O número não vem na planilha: na primeira
 vez o botão pede para colar o endereço do perfil (qualquer endereço com `/patients/<número>`), e ele fica guardado em
 `patients.nutrium_id`. O **✎** ao lado troca ou apaga o link.
+- **Com a extensão 1.6+ o número é aprendido sozinho:** sempre que ela abre um perfil na Nutrium (`/patients/<número>/…`),
+  a extensão anota o número junto com as linhas com cara de nome do topo da página (só neste computador,
+  `chrome.storage.local`; linhas que aparecem em 3+ perfis, como o nome dela, não contam). Ao abrir a ficha, o site
+  pergunta à extensão e, se ela conhecer o paciente, salva o número e o 👤 já vira link. Se não conhecer, o 👤 abre a
+  Nutrium com o aviso "abra o perfil de Fulano": quando ela entra no perfil (a página precisa mostrar o nome pedido), a
+  extensão avisa o site, que salva o número, e leva para a aba Informações. Sem a extensão, continua o "colar o endereço".
 
 Ao lado do **⧉** há o botão **💬**: copia o nome e abre (ou volta para) a aba de conversas da Nutrium
 (`https://app.nutrium.com/professionals/conversations`, sempre a mesma aba, de nome "nutrium"); lá ela cola o nome na
