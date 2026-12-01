@@ -47,7 +47,7 @@ export function PatientPeek({ event, onClose }) {
   }
 
   return html`
-    <${Modal} title=${p.name} titleExtra=${html`<${CopyName} name=${p.name} />`} onClose=${onClose}>
+    <${Modal} title=${p.name} titleExtra=${html`<${CopyName} name=${p.name} patient=${p} />`} onClose=${onClose}>
       <p class="muted" style="margin-top:0">
         ${patientCode(p.code)}${age != null ? ` · ${age} anos` : ''} · consulta ${timeText}
         ${!p.last_consult && html` <span class="cal-badge">1ª consulta</span>`}

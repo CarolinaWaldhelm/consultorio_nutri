@@ -206,7 +206,7 @@ function SendsTab({ data, reload, goModels, onSent = () => {} }) {
             ${plan.due.map(({ patient: p }) => html`
               <tr class=${sent[p.id] ? 'row-sent' : ''}>
                 <td><input type="checkbox" aria-label=${'Selecionar ' + p.name} disabled=${!!sent[p.id]} checked=${!!sent[p.id] || selected.has(p.id)} onChange=${() => toggle(p.id)} /></td>
-                <td><a href=${'#/paciente/' + p.id}>${p.name}</a><${CopyName} name=${p.name} /></td>
+                <td><a href=${'#/paciente/' + p.id}>${p.name}</a><${CopyName} name=${p.name} patient=${p} /></td>
                 <td>${fmtDate(p.last_consult)} <span class="muted small">(${daysAgoLabel(p.last_consult).toLowerCase()})</span></td>
                 <td>${(() => {
                   // Só conta o que foi enviado depois da última consulta: a consulta zera a situação.
@@ -242,7 +242,7 @@ function SendsTab({ data, reload, goModels, onSent = () => {} }) {
           <tbody>
             ${plan.reminders.map((r) => html`
               <tr>
-                <td><a href=${'#/paciente/' + r.patient.id}>${r.patient.name}</a><${CopyName} name=${r.patient.name} /></td>
+                <td><a href=${'#/paciente/' + r.patient.id}>${r.patient.name}</a><${CopyName} name=${r.patient.name} patient=${r.patient} /></td>
                 <td class="muted small">enviado em ${fmtDate(dateOf(r.send.sent_at))}</td>
                 <td class="row-actions">
                   ${sent['r:' + r.patient.id]
@@ -263,7 +263,7 @@ function SendsTab({ data, reload, goModels, onSent = () => {} }) {
           <tbody>
             ${plan.autoPaused.map(({ patient: p, sentDates }) => html`
               <tr>
-                <td><a href=${'#/paciente/' + p.id}>${p.name}</a><${CopyName} name=${p.name} /></td>
+                <td><a href=${'#/paciente/' + p.id}>${p.name}</a><${CopyName} name=${p.name} patient=${p} /></td>
                 <td class="muted small">sem resposta aos envios de ${sentDates.map((d) => fmtDate(d)).join(' e ')}</td>
                 <td class="muted small">última consulta ${fmtDate(p.last_consult)}</td>
                 <td class="row-actions"><button class="btn btn-sm btn-ghost" onClick=${() => stopFor(p)}>Não enviar para este paciente</button></td>
@@ -309,7 +309,7 @@ function PhoneRequest({ items, onSaved, onStop, onCopy, sent = {} }) {
         <tbody>
           ${shown.map(({ patient: p }) => html`
             <tr>
-              <td><a href=${'#/paciente/' + p.id}>${p.name}</a><${CopyName} name=${p.name} /></td>
+              <td><a href=${'#/paciente/' + p.id}>${p.name}</a><${CopyName} name=${p.name} patient=${p} /></td>
               <td><input type="tel" class="phone-input" placeholder="11 98765-4321" value=${values[p.id] || ''}
                 onInput=${(e) => setValues({ ...values, [p.id]: e.target.value })}
                 onKeyDown=${(e) => e.key === 'Enter' && save(p)} /></td>
@@ -366,8 +366,12 @@ function StatsCard({ data }) {
             <div class="stat-sub">${st.answered} de ${st.closed} questionário(s)</div></div>
           <div class="stat"><div class="stat-label">Responderam depois do lembrete</div><div class="stat-value">${pctText(st.reminderRate)}</div>
             <div class="stat-sub">${st.answeredAfterReminder} de ${st.reminders} lembrete(s)</div></div>
-          <div class="stat"><div class="stat-label">Tempo médio de resposta</div><div class="stat-value small-value">${durationText(st.meanHours)}</div>
-            <div class="stat-sub">metade responde em até ${durationText(st.medianHours)}</div></div>
+          <div class="stat" title="Do momento em que o paciente abre o link até enviar as respostas (valor típico: metade preenche mais rápido, metade mais devagar).">
+            <div class="stat-label">Tempo para preencher</div><div class="stat-value small-value">${st.fillCount ? durationText(st.fillMedianHours) : '–'}</div>
+            <div class="stat-sub">${st.fillCount ? `de abrir o link a enviar · ${st.fillCount} resposta(s)` : 'conta a partir das próximas respostas'}</div></div>
+          <div class="stat" title="Do envio da mensagem até a resposta (valor típico). Inclui o tempo até o paciente ver a mensagem.">
+            <div class="stat-label">Tempo até responder</div><div class="stat-value small-value">${durationText(st.medianHours)}</div>
+            <div class="stat-sub">do envio da mensagem até a resposta</div></div>
           <div class="stat"><div class="stat-label">Em aberto</div><div class="stat-value">${st.open}</div>
             <div class="stat-sub">enviados há menos de 7 dias</div></div>
         </div>
@@ -465,7 +469,7 @@ function SentList({ data }) {
                 const st = statusOf(s);
                 return html`
                   <tr>
-                    <td>${p ? html`<a href=${'#/paciente/' + p.id}>${p.name}</a><${CopyName} name=${p.name} />` : '—'}<div class="muted small">${qById.get(s.questionnaire_id)?.name || ''}</div></td>
+                    <td>${p ? html`<a href=${'#/paciente/' + p.id}>${p.name}</a><${CopyName} name=${p.name} patient=${p} />` : '—'}<div class="muted small">${qById.get(s.questionnaire_id)?.name || ''}</div></td>
                     <td>${sent === today ? 'hoje' : fmtDate(sent)}${s.resent_at ? html` <span class="muted small">(lembrete ${fmtDate(dateOf(s.resent_at))})</span>` : ''}
                       <div>${chan(s)}</div></td>
                     <td>

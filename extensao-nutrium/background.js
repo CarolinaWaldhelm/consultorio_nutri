@@ -37,6 +37,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   }
   if (msg.type === 'peek') { getPending().then(reply); return true; }
   // ---- Número do perfil de cada paciente na Nutrium (aprendido sozinho) ----
+  if (msg.type === 'open') { if (/^https:\/\/app\.nutrium\.com\/patients\/\d+\/information$/.test(String(msg.url || ''))) openNutrium(msg.url); return false; }
   if (msg.type === 'find') { findProfile(msg.name).then((id) => reply({ id })); return true; }
   if (msg.type === 'pair') {
     // Procura sozinha: abre as conversas, busca o nome no "Enviar para" e tenta o perfil com o número encontrado.

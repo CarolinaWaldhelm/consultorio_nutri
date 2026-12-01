@@ -575,7 +575,10 @@ Aviso na tela inicial: "N pacientes com consulta amanhã para lembrar".
   - **taxa de resposta** (respondidos ÷ questionários "fechados": respondidos, vencidos ou enviados há 7+ dias;
     os em aberto ficam fora e aparecem separados);
   - **efeito do lembrete**: quantos responderam depois do lembrete e qual seria a taxa sem ele;
-  - **tempo médio de resposta** exato ("40 s", "3 min", "2 h 15 min"), com "metade responde em até…" (mediana);
+  - **tempo para preencher** (valor típico/mediana, de quando o paciente **abre o link** até enviar; a abertura fica em
+    `questionnaire_sends.opened_at`, gravada pelo `get_questionnaire`, por isso só conta a partir de 01/12/2026) e
+    **tempo até responder** (mediana, do envio da mensagem até a resposta: inclui o tempo até o paciente ver a
+    mensagem, por isso dá horas). A antiga "média de resposta" (que dava ~7 h e parecia tempo de preenchimento) saiu;
   - **taxa por paciente**, da menor para a maior, recolhida em `▸ Taxa por paciente` (10 visíveis, "Mostrar todos").
 - Na ficha (seção Questionários): taxa do paciente, tempo típico e respostas depois do lembrete.
 - Serve para a nutricionista avaliar, com dados, se o lembrete e a regra de envio estão funcionando.
@@ -754,6 +757,11 @@ Depois vem o **👤**: abre o **perfil do paciente na Nutrium, na aba Informaç�
 (`https://app.nutrium.com/patients/<número>/information`, na aba "nutrium"). O número não vem na planilha: na primeira
 vez o botão pede para colar o endereço do perfil (qualquer endereço com `/patients/<número>`), e ele fica guardado em
 `patients.nutrium_id`. O **✎** ao lado troca ou apaga o link.
+- **O 👤 aparece em todo lugar com nome de paciente** (junto do ⧉ e do 💬): calendário (janela do paciente), lembretes de
+  consulta, questionários, listas da tela inicial e ficha. Ao clicar: usa o número já salvo (também vem no
+  `patient_overview.nutrium_id`), senão pergunta ao banco e à extensão; se ninguém souber, a extensão procura pela busca
+  da Nutrium e salva. Com a extensão 1.7.2+, o perfil abre na aba da Nutrium já aberta. O ✎ (colar o link à mão) fica
+  só na ficha.
 - **Com a extensão 1.6+ o número é aprendido sozinho:** sempre que ela abre um perfil na Nutrium (`/patients/<número>/…`),
   a extensão anota o número junto com as linhas com cara de nome do topo da página (só neste computador,
   `chrome.storage.local`; linhas que aparecem em 3+ perfis, como o nome dela, não contam). Ao abrir a ficha, o site

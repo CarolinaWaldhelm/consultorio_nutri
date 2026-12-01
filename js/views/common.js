@@ -1,5 +1,6 @@
 import { html, render, useEffect, useLayoutEffect, useRef, useState } from '../lib/preact.js';
 import { whatsappNumber } from '../lib/questionnaires.js';
+import { supabase, run } from '../lib/db.js';
 
 /**
  * Janela (modal). É desenhada direto no fim da página (fora do lugar onde foi aberta), para ficar sempre por cima
@@ -109,7 +110,71 @@ function copyName(name) {
  * Ao lado do nome do paciente: ⧉ copia o nome; 💬 copia o nome e abre (ou volta para) a aba de conversas da Nutrium,
  * sempre a mesma aba — aí é só colar o nome na busca da Nutrium.
  */
-export function CopyName({ name, nutrium = true, phone = null }) {
+// ---------- Perfil do paciente na Nutrium (botão 👤) ----------
+// A Nutrium identifica o paciente por um número no endereço (…/patients/3293592/…). O número fica em patients.nutrium_id;
+// a extensão (1.6+) aprende sozinha e, se ainda não souber, procura o paciente pela busca da Nutrium.
+export const NUTRIUM_PROFILE = (id) => `https://app.nutrium.com/patients/${id}/information`;
+export function nutriumIdFrom(text) {
+  const t = String(text || '').trim();
+  const m = t.match(/nutrium\.com\/(?:professionals\/)?patients\/(\d+)/i) || t.match(/^(\d{4,})$/);
+  return m ? m[1] : null;
+}
+const learnable = () => !!document.documentElement.dataset.cnNutriumLearn;
+export const saveNutriumId = (pid, v) => run(supabase.from('patients').update({ nutrium_id: v }).eq('id', pid));
+/** Abre o perfil na aba "nutrium" (pela extensão quando ela sabe, para reaproveitar a aba da Nutrium). */
+export function openNutriumProfile(id) {
+  const url = NUTRIUM_PROFILE(id);
+  if (document.documentElement.dataset.cnNutriumOpen) window.postMessage({ source: 'consultorio-nutri', type: 'nutrium-open', url }, location.origin);
+  else window.open(url, 'nutrium');
+}
+// Resposta da extensão depois de achar o perfil: salva (mesmo que ela já tenha saído da tela) e avisa os botões.
+window.addEventListener('message', (e) => {
+  const d = e.data;
+  if (e.source !== window || !d || d.source !== 'consultorio-nutri-ext' || d.type !== 'nutrium-id' || !d.pid || !d.id) return;
+  saveNutriumId(d.pid, d.id).catch(() => {});
+  window.dispatchEvent(new CustomEvent('cn-nutrium-id', { detail: { pid: d.pid, id: d.id } }));
+});
+function askExtension(name) {
+  return new Promise((resolve) => {
+    const req = Math.random().toString(36).slice(2);
+    const on = (e) => {
+      const d = e.data;
+      if (e.source !== window || !d || d.source !== 'consultorio-nutri-ext' || d.type !== 'nutrium-found' || d.req !== req) return;
+      window.removeEventListener('message', on); resolve(d.id || null);
+    };
+    window.addEventListener('message', on);
+    window.postMessage({ source: 'consultorio-nutri', type: 'nutrium-find', name, req }, location.origin);
+    setTimeout(() => { window.removeEventListener('message', on); resolve(null); }, 3000);
+  });
+}
+const knownIds = new Map(); // paciente → número (para não perguntar de novo nesta sessão)
+window.addEventListener('cn-nutrium-id', (e) => knownIds.set(e.detail.pid, e.detail.id));
+function ProfileButton({ patient }) {
+  const [busy, setBusy] = useState(false);
+  async function open(e) {
+    e.preventDefault(); e.stopPropagation();
+    let v = knownIds.get(patient.id) || patient.nutrium_id || null;
+    // Sem a extensão, a janela precisa abrir já no clique (o navegador bloqueia janela aberta depois de esperar).
+    const pre = !v && !document.documentElement.dataset.cnNutriumOpen ? window.open('about:blank', 'nutrium') : null;
+    setBusy(true);
+    try {
+      if (!v) { try { const [row] = await run(supabase.from('patients').select('nutrium_id').eq('id', patient.id)); v = row?.nutrium_id || null; } catch (_) {} }
+      if (!v && learnable()) { v = await askExtension(patient.name); if (v) saveNutriumId(patient.id, v).catch(() => {}); }
+      if (v) {
+        knownIds.set(patient.id, v);
+        if (pre) pre.location.href = NUTRIUM_PROFILE(v); else openNutriumProfile(v);
+      } else if (learnable()) {
+        // A extensão procura pela busca da Nutrium, abre o perfil e devolve o número (salvo pelo ouvinte acima).
+        window.postMessage({ source: 'consultorio-nutri', type: 'nutrium-pair', name: patient.name, pid: patient.id }, location.origin);
+      } else if (pre) {
+        pre.location.href = 'https://app.nutrium.com/';
+      }
+    } finally { setBusy(false); }
+  }
+  return html`<button type="button" class=${'copy-name' + (busy ? ' ok' : '')} title="Abrir o perfil na Nutrium (aba Informações)" aria-label=${'Abrir o perfil de ' + patient.name + ' na Nutrium'} onClick=${open}>👤</button>`;
+}
+
+export function CopyName({ name, nutrium = true, phone = null, patient = null }) {
   const wa = phone ? whatsappNumber(phone) : null; // botão do WhatsApp só quando passa o telefone (ficha do paciente)
   const [ok, setOk] = useState(null);
   const flash = (k) => { setOk(k); setTimeout(() => setOk(null), 1500); };
@@ -130,6 +195,7 @@ export function CopyName({ name, nutrium = true, phone = null }) {
   return html`<span class="name-tools">
     <button type="button" class=${'copy-name' + (ok === 'copy' ? ' ok' : '')} title=${'Copiar o nome: ' + name} aria-label=${'Copiar o nome de ' + name} onClick=${copy}>${ok === 'copy' ? '✓ copiado' : '⧉'}</button>
     ${nutrium && html`<button type="button" class=${'copy-name' + (ok === 'nutrium' ? ' ok' : '')} title=${'Copiar o nome e abrir as conversas da Nutrium (é só colar o nome na busca de lá)'} aria-label=${'Abrir a Nutrium para ' + name} onClick=${openNutrium}>${ok === 'nutrium' ? '✓ nome copiado' : '💬'}</button>`}
+    ${patient && patient.id && html`<${ProfileButton} patient=${patient} />`}
     ${wa && html`<a class="copy-name" href=${'https://wa.me/' + wa} target="_blank" rel="noopener" title="Abrir a conversa no WhatsApp" aria-label=${'Abrir o WhatsApp de ' + name} onClick=${(e) => e.stopPropagation()}>📲</a>`}
   </span>`;
 }

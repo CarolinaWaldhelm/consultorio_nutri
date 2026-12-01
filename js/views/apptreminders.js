@@ -168,7 +168,7 @@ export function ApptRemindersTab({ data, reload }) {
               <tr>
                 <td><input type="checkbox" aria-label=${'Selecionar ' + ev.patient.name} checked=${selected.has(ev.key)} onChange=${() => toggle(ev.key)} /></td>
                 <td><strong>${ev.time || '—'}</strong></td>
-                <td><a href=${'#/paciente/' + ev.patient.id}>${ev.patient.name}</a><${CopyName} name=${ev.patient.name} />${ev.meet ? html` <span class="badge" title=${ev.meet}>🎥 link</span>` : ''}</td>
+                <td><a href=${'#/paciente/' + ev.patient.id}>${ev.patient.name}</a><${CopyName} name=${ev.patient.name} patient=${ev.patient} />${ev.meet ? html` <span class="badge" title=${ev.meet}>🎥 link</span>` : ''}</td>
                 <td class="muted small">${ev.patient.phone}</td>
                 <td class="muted small">—</td>
                 <td class="row-actions"><button class="btn btn-sm" title="Copia a mensagem para colar no chat da Nutrium e já marca como enviado" onClick=${() => sendOne(ev, 'copy')}>📋 Copiar</button></td>
@@ -177,7 +177,7 @@ export function ApptRemindersTab({ data, reload }) {
               <tr class="row-sent">
                 <td><input type="checkbox" checked disabled aria-label="Já enviado" /></td>
                 <td>${ev.time || '—'}</td>
-                <td>${ev.patient.name}<${CopyName} name=${ev.patient.name} /></td>
+                <td>${ev.patient.name}<${CopyName} name=${ev.patient.name} patient=${ev.patient} /></td>
                 <td class="muted small">${ev.patient.phone || ''}</td>
                 <td class=${'resp resp-' + (ev.sentRow.response || 'none')} title=${ev.sentRow.response_note || ''}>
                   ${RESPONSE_LABEL[ev.sentRow.response || null]}
@@ -201,7 +201,7 @@ export function ApptRemindersTab({ data, reload }) {
             ${groups.noPhone.map((ev) => html`
               <tr>
                 <td>${ev.time || '—'}</td>
-                <td><a href=${'#/paciente/' + ev.patient.id}>${ev.patient.name}</a><${CopyName} name=${ev.patient.name} /></td>
+                <td><a href=${'#/paciente/' + ev.patient.id}>${ev.patient.name}</a><${CopyName} name=${ev.patient.name} patient=${ev.patient} /></td>
                 <td><input type="tel" class="phone-input" placeholder="11 98765-4321" value=${phones[ev.key] || ''}
                   onInput=${(e) => setPhones({ ...phones, [ev.key]: e.target.value })} onKeyDown=${(e) => e.key === 'Enter' && savePhone(ev)} /></td>
                 <td class="row-actions">
@@ -315,7 +315,7 @@ function TodayCard({ data }) {
                   <td><strong class=${ev.cancelled ? 'strike' : ''}>${ev.time || '—'}</strong>${ev.cancelled
                     ? html` <span class="badge badge-red">🚫 Cancelada</span>`
                     : past ? html` <span class="muted small">(já passou)</span>` : ''}</td>
-                  <td class="name-cell">${ev.patient ? html`<a href=${'#/paciente/' + ev.patient.id}>${ev.patient.name}</a><${CopyName} name=${ev.patient.name} />` : html`${ev.patientName} <span class="badge badge-warn">não vinculado</span>`}</td>
+                  <td class="name-cell">${ev.patient ? html`<a href=${'#/paciente/' + ev.patient.id}>${ev.patient.name}</a><${CopyName} name=${ev.patient.name} patient=${ev.patient} />` : html`${ev.patientName} <span class="badge badge-warn">não vinculado</span>`}</td>
                   <td class=${'resp resp-' + (r?.response || 'none')}>
                     ${r ? RESPONSE_LABEL[r.response || null] : html`<span class="muted">sem lembrete enviado</span>`}
                     ${r?.response === 'remarcar' && r.response_prefs && html`<div class="resp-prefs">🗓️ ${prefsText(r.response_prefs)}</div>`}

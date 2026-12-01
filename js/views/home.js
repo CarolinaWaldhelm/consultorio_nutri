@@ -276,7 +276,7 @@ export function Home() {
           <tbody>
             ${overdueShown.map((p) => html`
               <tr>
-                <td><a href=${'#/paciente/' + p.id}>${p.name}</a><${CopyName} name=${p.name} /></td>
+                <td><a href=${'#/paciente/' + p.id}>${p.name}</a><${CopyName} name=${p.name} patient=${p} /></td>
                 <td>${fmtShort(p.last_consult)}${p.last_response && p.last_response > p.last_consult ? html`<div class="muted small">respondeu questionário em ${fmtShort(p.last_response)}</div>` : ''}</td>
                 <td class=${daysBetween(p.last_consult, today) > ALERT_DAYS ? 'text-warn' : ''}>${daysBetween(p.last_consult, today)}</td>
                 <td>${p.return_msg_at
@@ -305,7 +305,7 @@ export function Home() {
             <thead><tr><th>Paciente</th><th>Última consulta</th><th>Marcado como perdido em</th><th></th></tr></thead>
             <tbody>${lostList.map((p) => html`
               <tr>
-                <td><a href=${'#/paciente/' + p.id}>${p.name}</a><${CopyName} name=${p.name} /></td>
+                <td><a href=${'#/paciente/' + p.id}>${p.name}</a><${CopyName} name=${p.name} patient=${p} /></td>
                 <td>${p.last_consult ? fmtShort(p.last_consult) : '–'}</td>
                 <td>${fmtDate(p.lost_at)}</td>
                 <td class="row-actions"><button class="btn btn-sm" onClick=${() => updatePatient(p.id, { lost_at: null })}>Desfazer</button></td>

@@ -324,7 +324,8 @@ select
   p.email_primary, p.emails, p.aliases, p.snooze_until, p.name_norm,
   r.last_date as last_response,
   p.return_msg_at,
-  p.lost_at
+  p.lost_at,
+  p.nutrium_id
 from public.patients p
 left join lateral (
   select max((submitted_at at time zone 'America/Sao_Paulo')::date) as last_date
@@ -380,6 +381,9 @@ grant execute on function public.fetch_calendar() to authenticated;
 
 -- ---------- Formulário do paciente (sem login) ----------
 -- O paciente só consegue: ler o questionário do próprio link e responder uma vez.
+-- Quando o paciente abriu o link pela última vez (para medir o tempo de preenchimento: abrir → enviar).
+alter table public.questionnaire_sends add column if not exists opened_at timestamptz;
+
 create or replace function public.get_questionnaire(p_token text) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
@@ -403,6 +407,7 @@ begin
   if s.expired_at is not null then
     return jsonb_build_object('status', 'expired', 'first_name', s.first_name);
   end if;
+  update public.questionnaire_sends set opened_at = now() where token = p_token;
   return jsonb_build_object('status', 'ok', 'first_name', s.first_name, 'title', s.title, 'questions', s.questions);
 end $$;
 

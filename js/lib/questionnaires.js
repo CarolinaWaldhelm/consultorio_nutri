@@ -157,7 +157,14 @@ export function responseStats(sends, { sinceISO = null, untilISO = null, today =
   const median = !hours.length ? null : hours.length % 2 ? hours[mid] : (hours[mid - 1] + hours[mid]) / 2;
   const mean = !hours.length ? null : hours.reduce((a, b) => a + b, 0) / hours.length;
   const pct = (a, b) => (b ? Math.round((a / b) * 100) : null);
+  // Tempo para preencher: da última vez que o paciente abriu o link até enviar (só conta quem tem opened_at, a partir de 01/12/2026).
+  const fill = answered.filter((s) => s.opened_at && s.opened_at <= s.answered_at)
+    .map((s) => (new Date(s.answered_at) - new Date(s.opened_at)) / 36e5).sort((a, b) => a - b);
+  const fmid = Math.floor(fill.length / 2);
+  const fillMedian = !fill.length ? null : fill.length % 2 ? fill[fmid] : (fill[fmid - 1] + fill[fmid]) / 2;
   return {
+    fillCount: fill.length,
+    fillMedianHours: fillMedian,
     total: list.length,
     open: list.length - closed.length,
     closed: closed.length,

@@ -4,7 +4,7 @@ import {
   fmtDate, daysAgoLabel, ageFrom, todayISO, patientCode, latestOf, classifyBMI, norm, onlyDigits,
   SEX_LABEL, SOURCE_LABEL, OBJECTIVE_LABEL, unique,
 } from '../lib/util.js';
-import { Modal, Field, ErrorBox, Loading, go, CopyName } from './common.js';
+import { Modal, Field, ErrorBox, Loading, go, CopyName, NUTRIUM_PROFILE, nutriumIdFrom, saveNutriumId, openNutriumProfile } from './common.js';
 import { AnamnesisDrawer, FIELDS, TYPE_LABEL } from './anamnesis.js';
 import { SummaryCard } from './summary.js';
 import { dayNotesText, datesWithNotes } from '../lib/daynotes.js';
@@ -209,7 +209,7 @@ function Header({ patient, lastConsult, nextAppt, hasConsultations, onStart, onP
   return html`
     <section class="card patient-head">
       <div class="patient-id">
-        <h1>${patient.name}<${CopyName} name=${patient.name} phone=${patient.phone} /><${NutriumProfile} patient=${patient} /></h1>
+        <h1>${patient.name}<${CopyName} name=${patient.name} phone=${patient.phone} patient=${patient} /><${NutriumProfile} patient=${patient} /></h1>
         <div class="muted">
           ${patientCode(patient.code)}
           ${age != null && html` · ${age} anos`}
@@ -419,64 +419,13 @@ function NewConsultationModal({ typeFor, existingDates, onCreate, onClose }) {
 
 // Perfil do paciente na Nutrium. A Nutrium identifica o paciente por um número no endereço (…/patients/3293592/…),
 // que não vem na planilha: na primeira vez ela cola o endereço do perfil; depois o botão abre direto a aba Informações.
-const NUTRIUM_PROFILE = (id) => `https://app.nutrium.com/patients/${id}/information`;
-export function nutriumIdFrom(text) {
-  const t = String(text || '').trim();
-  const m = t.match(/nutrium\.com\/(?:professionals\/)?patients\/(\d+)/i) || t.match(/^(\d{4,})$/);
-  return m ? m[1] : null;
-}
-// Com a extensão 1.6+, o número é aprendido sozinho: a extensão anota o perfil sempre que ela abre um paciente na Nutrium.
-const learnable = () => !!document.documentElement.dataset.cnNutriumLearn;
-const saveNutriumId = (pid, v) => run(supabase.from('patients').update({ nutrium_id: v }).eq('id', pid));
-// Resposta da extensão depois de "entre no perfil de Fulano": salva mesmo se ela já saiu da ficha.
-window.addEventListener('message', (e) => {
-  const d = e.data;
-  if (e.source !== window || !d || d.source !== 'consultorio-nutri-ext' || d.type !== 'nutrium-id' || !d.pid || !d.id) return;
-  saveNutriumId(d.pid, d.id).catch(() => {});
-  window.dispatchEvent(new CustomEvent('cn-nutrium-id', { detail: { pid: d.pid, id: d.id } }));
-});
-function askExtension(name) {
-  return new Promise((resolve) => {
-    const req = Math.random().toString(36).slice(2);
-    const on = (e) => {
-      const d = e.data;
-      if (e.source !== window || !d || d.source !== 'consultorio-nutri-ext' || d.type !== 'nutrium-found' || d.req !== req) return;
-      window.removeEventListener('message', on); resolve(d.id || null);
-    };
-    window.addEventListener('message', on);
-    window.postMessage({ source: 'consultorio-nutri', type: 'nutrium-find', name, req }, location.origin);
-    setTimeout(() => { window.removeEventListener('message', on); resolve(null); }, 3000);
-  });
-}
+// O 👤 (abrir o perfil) fica no CopyName (common.js), igual em todas as telas; aqui na ficha só o ✎ para colar/trocar à mão.
 function NutriumProfile({ patient }) {
-  const [id, setId] = useState(patient.nutrium_id || null);
   const [asking, setAsking] = useState(false);
-  const [waiting, setWaiting] = useState(false);
-  const learned = (v) => { setId(v); patient.nutrium_id = v; setWaiting(false); };
-  useEffect(() => {
-    setId(patient.nutrium_id || null);
-    setWaiting(false);
-    const on = (e) => { if (e.detail.pid === patient.id) learned(e.detail.id); };
-    window.addEventListener('cn-nutrium-id', on);
-    // Ainda sem número: pergunta à extensão se ela já viu o perfil desse paciente.
-    if (!patient.nutrium_id && learnable()) {
-      askExtension(patient.name).then((v) => { if (v && !patient.nutrium_id) saveNutriumId(patient.id, v).then(() => learned(v)).catch(() => {}); });
-    }
-    return () => window.removeEventListener('cn-nutrium-id', on);
-  }, [patient.id]);
-  function openUnknown() {
-    if (!learnable()) { setAsking(true); return; }
-    setWaiting(true);
-    window.postMessage({ source: 'consultorio-nutri', type: 'nutrium-pair', name: patient.name, pid: patient.id }, location.origin);
-  }
   return html`
-    ${id
-      ? html`<a class="copy-name" href=${NUTRIUM_PROFILE(id)} target="nutrium" rel="noopener" title="Abrir o perfil na Nutrium (aba Informações)" aria-label=${'Abrir o perfil de ' + patient.name + ' na Nutrium'}>👤</a>`
-      : html`<button type="button" class=${'copy-name' + (waiting ? ' ok' : '')} title=${learnable() ? 'Abrir a Nutrium: entre no perfil deste paciente uma vez e a extensão guarda o link' : 'Abrir o perfil na Nutrium (na primeira vez, cole o endereço do perfil)'}
-          aria-label=${'Vincular o perfil de ' + patient.name + ' na Nutrium'} onClick=${openUnknown}>${waiting ? '👤 abra o perfil na Nutrium…' : '👤'}</button>`}
     <button type="button" class="copy-name copy-name-mini" title="Colar ou trocar o link do perfil na Nutrium" aria-label="Colar ou trocar o link do perfil na Nutrium" onClick=${() => setAsking(true)}>✎</button>
-    ${asking && html`<${NutriumLinkModal} patient=${patient} current=${id} onClose=${() => setAsking(false)}
-      onSaved=${(v) => { learned(v); setAsking(false); if (v) window.open(NUTRIUM_PROFILE(v), 'nutrium'); }} />`}`;
+    ${asking && html`<${NutriumLinkModal} patient=${patient} current=${patient.nutrium_id} onClose=${() => setAsking(false)}
+      onSaved=${(v) => { patient.nutrium_id = v; setAsking(false); window.dispatchEvent(new CustomEvent('cn-nutrium-id', { detail: { pid: patient.id, id: v } })); if (v) openNutriumProfile(v); }} />`}`;
 }
 function NutriumLinkModal({ patient, current, onClose, onSaved }) {
   const [text, setText] = useState(current ? NUTRIUM_PROFILE(current) : '');
@@ -494,7 +443,7 @@ function NutriumLinkModal({ patient, current, onClose, onSaved }) {
   return html`
     <${Modal} title="Perfil na Nutrium" onClose=${onClose}>
       <ol class="small">
-        <li><a href="https://app.nutrium.com/patients" target="nutrium" rel="noopener">Abra a Nutrium</a> e entre no perfil de <b>${patient.name}</b>.</li>
+        <li><a href="https://app.nutrium.com/" target="nutrium" rel="noopener">Abra a Nutrium</a> e entre no perfil de <b>${patient.name}</b>.</li>
         <li>Clique na barra de endereço lá em cima, copie o endereço (Ctrl + C) e cole aqui (Ctrl + V).</li>
       </ol>
       <${Field} label="Endereço do perfil na Nutrium">
