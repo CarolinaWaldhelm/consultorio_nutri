@@ -276,7 +276,7 @@ textarea { resize: vertical; min-height: 44px; }
 
 /* Tela inicial: atendimentos do mês à esquerda, coluna central (tabelas com a mesma largura) e lembretes à direita */
 .container.wide { max-width: 1560px; padding-left: 20px; padding-right: 20px; }
-.home-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr) 270px; gap: 18px; align-items: start; }
+.home-layout { display: grid; grid-template-columns: 270px minmax(0, 1fr) 270px; gap: 18px; align-items: start; }
 .home-main { min-width: 0; }
 .home-side { position: sticky; top: 76px; padding-top: 52px; display: flex; flex-direction: column; gap: 16px; max-height: calc(100vh - 90px); overflow-y: auto; }
 .home-side .card { margin-bottom: 0; }
@@ -653,11 +653,12 @@ body.drawer-open .prec-item { font-size: .82rem; }
 /* Paciente particular: etiqueta discreta ao lado do nome; no calendário, um "P" pequeno */
 .tag-particular { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; border: 1px solid #c9b8e0; color: #6b4f93; background: #f6f1fb; font-size: .68rem; line-height: 1.5; vertical-align: middle; white-space: nowrap; }
 .cal-part { display: inline-block; margin-left: 3px; padding: 0 3px; border-radius: 4px; background: #efe6fa; color: #6b4f93; font-size: .62rem; font-weight: 700; line-height: 1.3; vertical-align: middle; }
+.month-stats .card-title { white-space: nowrap; }
 .month-stats .ms-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
 
 .month-stats table { width: 100%; border-collapse: collapse; font-size: .85rem; }
 .month-stats td { padding: 5px 2px; border-top: 1px solid var(--line); }
 .month-stats td.num { text-align: right; font-weight: 600; }
 .month-stats tr.total td { font-weight: 700; }
-.month-stats .ms-pick { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; font-size: .8rem; color: var(--muted); }
+.month-stats .ms-pick { white-space: nowrap; display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; font-size: .8rem; color: var(--muted); }
 .month-stats .ms-pick input { width: auto; max-width: 130px; padding: 2px 6px; font-size: .8rem; }

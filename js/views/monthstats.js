@@ -108,6 +108,5 @@ export function MonthStats({ agenda, patients, attendance = new Map() }) {
           <tr class="total"><td>Total atendido</td><td class="num">${c.total}</td></tr>
         </tbody>
       </table>
-      <p class="muted small" style="margin:8px 0 0">Primeira consulta: paciente sem consulta anterior ou marcado com 1 hora. Retorno: já tem consulta anterior e foi marcado com meia hora (vale o horário marcado, não quanto durou). Faltas, cancelamentos e remarcações ficam de fora.</p>
     </section>`;
 }
