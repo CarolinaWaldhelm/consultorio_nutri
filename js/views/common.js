@@ -1,4 +1,5 @@
 import { html, render, useEffect, useLayoutEffect, useRef, useState } from '../lib/preact.js';
+import { whatsappNumber } from '../lib/questionnaires.js';
 
 /**
  * Janela (modal). É desenhada direto no fim da página (fora do lugar onde foi aberta), para ficar sempre por cima
@@ -108,7 +109,8 @@ function copyName(name) {
  * Ao lado do nome do paciente: ⧉ copia o nome; 💬 copia o nome e abre (ou volta para) a aba de conversas da Nutrium,
  * sempre a mesma aba — aí é só colar o nome na busca da Nutrium.
  */
-export function CopyName({ name, nutrium = true }) {
+export function CopyName({ name, nutrium = true, phone = null }) {
+  const wa = phone ? whatsappNumber(phone) : null; // botão do WhatsApp só quando passa o telefone (ficha do paciente)
   const [ok, setOk] = useState(null);
   const flash = (k) => { setOk(k); setTimeout(() => setOk(null), 1500); };
   async function copy(e) {
@@ -128,6 +130,7 @@ export function CopyName({ name, nutrium = true }) {
   return html`<span class="name-tools">
     <button type="button" class=${'copy-name' + (ok === 'copy' ? ' ok' : '')} title=${'Copiar o nome: ' + name} aria-label=${'Copiar o nome de ' + name} onClick=${copy}>${ok === 'copy' ? '✓ copiado' : '⧉'}</button>
     ${nutrium && html`<button type="button" class=${'copy-name' + (ok === 'nutrium' ? ' ok' : '')} title=${'Copiar o nome e abrir as conversas da Nutrium (é só colar o nome na busca de lá)'} aria-label=${'Abrir a Nutrium para ' + name} onClick=${openNutrium}>${ok === 'nutrium' ? '✓ nome copiado' : '💬'}</button>`}
+    ${wa && html`<a class="copy-name" href=${'https://wa.me/' + wa} target="_blank" rel="noopener" title="Abrir a conversa no WhatsApp" aria-label=${'Abrir o WhatsApp de ' + name} onClick=${(e) => e.stopPropagation()}>📲</a>`}
   </span>`;
 }
 

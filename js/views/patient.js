@@ -209,7 +209,7 @@ function Header({ patient, lastConsult, nextAppt, hasConsultations, onStart, onP
   return html`
     <section class="card patient-head">
       <div class="patient-id">
-        <h1>${patient.name}<${CopyName} name=${patient.name} /></h1>
+        <h1>${patient.name}<${CopyName} name=${patient.name} phone=${patient.phone} /></h1>
         <div class="muted">
           ${patientCode(patient.code)}
           ${age != null && html` · ${age} anos`}

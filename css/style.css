@@ -438,6 +438,7 @@ textarea { resize: vertical; min-height: 44px; }
 .copy-name { border: 1px solid var(--line); background: #fff; color: var(--muted); border-radius: 6px; padding: 0 6px; margin-left: 6px; font-size: .8rem; line-height: 1.5; cursor: pointer; vertical-align: middle; white-space: nowrap; }
 .copy-name:hover { color: var(--primary-dark); border-color: var(--primary); }
 .copy-name.ok { color: var(--primary-dark); border-color: var(--primary); background: var(--primary-soft); }
+a.copy-name { text-decoration: none; display: inline-block; }
 
 .cal-ev.is-cancelled .cal-ev-name, .cal-chip.is-cancelled .cal-ev-name { text-decoration: line-through; }
 
