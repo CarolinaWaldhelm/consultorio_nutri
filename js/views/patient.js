@@ -132,6 +132,7 @@ export function PatientPage({ id }) {
         measurements=${measurements}
         age=${ageFrom(patient.birth_date)}
         onAdd=${() => setMeasuring(true)}
+        onEdit=${(gr) => setMeasuring(gr)}
         onDeleted=${(ids) => setData((d) => ({ ...d, measurements: d.measurements.filter((m) => !ids.includes(m.id)) }))}
       />
       <${CalcCard}
@@ -176,12 +177,13 @@ export function PatientPage({ id }) {
     ${measuring && html`
       <${MeasurementModal}
         patientId=${id}
+        editing=${measuring === true ? null : measuring}
         onClose=${() => setMeasuring(false)}
-        onSaved=${(rows, metrics, date) => {
+        onSaved=${(rows, metrics, date, removed = []) => {
           setMeasuring(false);
           setData((d) => ({
             ...d,
-            measurements: [...rows, ...d.measurements.filter((m) => !(m.source === 'consulta' && m.date === date && metrics.includes(m.metric)))]
+            measurements: [...rows, ...d.measurements.filter((m) => !removed.includes(m.id) && !(m.source === 'consulta' && m.date === date && metrics.includes(m.metric)))]
               .sort((a, b) => b.date.localeCompare(a.date)),
           }));
         }}

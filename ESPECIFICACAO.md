@@ -204,6 +204,7 @@ Em todos os casos, aparece uma tela de revisão com os valores antes de salvar.
 
 - Básicas: peso (kg), altura (cm). O IMC é calculado.
 - Circunferências (cm): busto, cintura, quadril, abdômen, braço, coxa.
+- **Editar medidas anteriores:** no "Histórico de medições" da ficha, cada registro tem **✏️ Editar**, que abre a mesma tabela já preenchida (para completar, ex.: incluir o busto, ou corrigir). Registro feito no software: o antigo é trocado inteiro (campo apagado some; data trocada não deixa cópia). Registro vindo da Nutrium: o original fica guardado e o novo, da consulta, passa a valer.
 - Bioimpedância: % gordura, massa gorda (kg), massa magra (kg), massa muscular esquelética (kg),
   água corporal (%), gordura visceral (nível), TMB do aparelho (kcal).
 - O que vier fora da lista é guardado como observação, sem gráfico.

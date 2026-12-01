@@ -21,7 +21,7 @@ export function seriesOf(measurements, key) {
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)).map((m) => ({ date: m.date, value: Number(m.value), source: m.source }));
 }
 
-export function BodyCard({ measurements, age, onAdd, onDeleted }) {
+export function BodyCard({ measurements, age, onAdd, onEdit, onDeleted }) {
   const [showHistory, setShowHistory] = useState(false);
   const weight = latestOf(measurements, 'peso');
   const height = latestOf(measurements, 'altura');
@@ -85,7 +85,10 @@ export function BodyCard({ measurements, age, onAdd, onDeleted }) {
                   <td>${fmtDate(gr.date)}</td>
                   <td>${gr.items.map((i) => `${METRIC[i.metric]?.label || i.metric} ${fmtNum(i.value)}${METRIC[i.metric]?.unit === 'nível' ? '' : ' ' + (METRIC[i.metric]?.unit || i.unit || '')}`).join(' · ')}</td>
                   <td class="muted small">${SOURCE_LABEL[gr.source]}</td>
-                  <td><button class="btn btn-sm btn-danger-ghost" onClick=${() => removeGroup(gr)}>Apagar</button></td>
+                  <td class="row-actions">
+                    ${onEdit && html`<button class="btn btn-sm" onClick=${() => onEdit(gr)}>✏️ Editar</button>`}
+                    <button class="btn btn-sm btn-danger-ghost" onClick=${() => removeGroup(gr)}>Apagar</button>
+                  </td>
                 </tr>`)}
             </tbody>
           </table>`}`}
@@ -93,11 +96,14 @@ export function BodyCard({ measurements, age, onAdd, onDeleted }) {
 }
 
 /** Modal com as 3 formas de entrada; todas terminam na mesma tabela de revisão. */
-export function MeasurementModal({ patientId, onClose, onSaved }) {
-  const [mode, setMode] = useState('texto');
+// editing: um registro do histórico ({ date, source, items }) para corrigir ou completar (ex.: incluir o busto).
+export function MeasurementModal({ patientId, editing = null, onClose, onSaved }) {
+  const [mode, setMode] = useState(editing ? 'tabela' : 'texto');
   const [text, setText] = useState('');
-  const [date, setDate] = useState(todayISO());
-  const [values, setValues] = useState({});
+  const [date, setDate] = useState(editing ? editing.date : todayISO());
+  const [values, setValues] = useState(() => (editing
+    ? Object.fromEntries(editing.items.map((i) => [i.metric, String(Number(i.value)).replace('.', ',')]))
+    : {}));
   const [leftovers, setLeftovers] = useState([]);
   const [reviewed, setReviewed] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -127,10 +133,14 @@ export function MeasurementModal({ patientId, onClose, onSaved }) {
       const rows = filled.map(([k, v]) => ({
         patient_id: patientId, date, metric: k, value: Number(String(v).replace(',', '.')), unit: METRIC[k].unit, source: 'consulta',
       }));
+      // Editando um registro feito no software: o registro antigo sai inteiro (assim um campo apagado também some
+      // e uma data trocada não deixa cópia). Registros vindos da Nutrium ficam: o novo, da consulta, vale por cima deles.
+      const removed = editing && editing.source === 'consulta' ? editing.items.map((i) => i.id) : [];
+      if (removed.length) await run(supabase.from('measurements').delete().in('id', removed));
       // Mesma data + medida registrada na consulta: substitui o valor anterior.
       await run(supabase.from('measurements').delete().eq('patient_id', patientId).eq('date', date).eq('source', 'consulta').in('metric', rows.map((r) => r.metric)));
       const saved = await run(supabase.from('measurements').insert(rows).select('*'));
-      onSaved(saved, rows.map((r) => r.metric), date);
+      onSaved(saved, rows.map((r) => r.metric), date, removed);
     } catch (err) {
       setError(err);
       setBusy(false);
@@ -140,11 +150,12 @@ export function MeasurementModal({ patientId, onClose, onSaved }) {
   const showTable = mode === 'tabela' || reviewed;
 
   return html`
-    <${Modal} title="Medição / Bioimpedância" onClose=${onClose} wide>
-      <div class="seg" style="margin-bottom:14px">
+    <${Modal} title=${editing ? `Editar medidas de ${fmtDate(editing.date)}` : 'Medição / Bioimpedância'} onClose=${onClose} wide>
+      ${editing && editing.source !== 'consulta' && html`<div class="alert">Este registro veio da Nutrium. Ao salvar, os valores daqui passam a valer (o registro da Nutrium continua guardado por baixo).</div>`}
+      ${!editing && html`<div class="seg" style="margin-bottom:14px">
         ${[['texto', '✍️ Texto livre'], ['foto', '📷 Foto da bioimpedância'], ['tabela', '📋 Tabela']].map(([k, l]) => html`
           <button class=${mode === k ? 'on' : ''} onClick=${() => { setMode(k); setReviewed(false); }}>${l}</button>`)}
-      </div>
+      </div>`}
 
       ${mode === 'foto' && !reviewed && html`
         <ol class="steps">
