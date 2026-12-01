@@ -892,3 +892,16 @@ no `extensao-nutrium/README.md`):
   consulta · Sua consulta de hoje · Recomendações. O quadro mostra se a extensão está instalada neste navegador.
 - Testada numa imitação da tela da Nutrium (a real não é acessível ao desenvolvimento): pode precisar de ajuste se a
   Nutrium usar outra estrutura no "Enviar para".
+
+
+## Paciente particular e atendimentos do mês (01/12/2026)
+
+- **Paciente particular:** chave "Particular" na ficha (ao lado de "Questionários: ativos"), marcada à mão
+  (`patients.particular`, também no `patient_overview`). Onde o nome aparece com os botões ⧉ 💬 👤 (lembretes,
+  questionários, listas, janela do calendário, ficha) vai a etiqueta discreta **"particular"** (lilás); na lista "Todos
+  os pacientes" também, e no calendário um **"P"** pequeno depois do nome. Filtro **"Só particulares"** em "Todos os
+  pacientes".
+- **📊 Atendimentos do mês** (primeiro quadro da lateral da tela inicial, com ‹ › para trocar o mês): consultas que já
+  terminaram, sem as marcadas como faltou/cancelou/remarcou, separadas por **duração** (agenda do Google; sem ela, a
+  planilha da Nutrium): **Primeiras consultas** = 1 hora (45 min ou mais) de paciente Nutrium; **Particulares** =
+  paciente marcado como particular (sempre 1 hora, mesmo no retorno); **Retornos** = meia hora; e o total.

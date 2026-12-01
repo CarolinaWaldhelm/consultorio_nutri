@@ -174,6 +174,11 @@ function ProfileButton({ patient }) {
   return html`<button type="button" class=${'copy-name' + (busy ? ' ok' : '')} title="Abrir o perfil na Nutrium (aba Informações)" aria-label=${'Abrir o perfil de ' + patient.name + ' na Nutrium'} onClick=${open}>👤</button>`;
 }
 
+/** Etiqueta discreta de paciente particular (fora da Nutrium). */
+export function ParticularTag() {
+  return html`<span class="tag-particular" title="Paciente particular">particular</span>`;
+}
+
 export function CopyName({ name, nutrium = true, phone = null, patient = null }) {
   const wa = phone ? whatsappNumber(phone) : null; // botão do WhatsApp só quando passa o telefone (ficha do paciente)
   const [ok, setOk] = useState(null);
@@ -192,7 +197,7 @@ export function CopyName({ name, nutrium = true, phone = null, patient = null })
     await copying;
     flash('nutrium');
   }
-  return html`<span class="name-tools">
+  return html`${patient && patient.particular ? html`<${ParticularTag} />` : ''}<span class="name-tools">
     <button type="button" class=${'copy-name' + (ok === 'copy' ? ' ok' : '')} title=${'Copiar o nome: ' + name} aria-label=${'Copiar o nome de ' + name} onClick=${copy}>${ok === 'copy' ? '✓ copiado' : '⧉'}</button>
     ${nutrium && html`<button type="button" class=${'copy-name' + (ok === 'nutrium' ? ' ok' : '')} title=${'Copiar o nome e abrir as conversas da Nutrium (é só colar o nome na busca de lá)'} aria-label=${'Abrir a Nutrium para ' + name} onClick=${openNutrium}>${ok === 'nutrium' ? '✓ nome copiado' : '💬'}</button>`}
     ${patient && patient.id && html`<${ProfileButton} patient=${patient} />`}

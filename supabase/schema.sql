@@ -37,6 +37,8 @@ alter table public.patients add column if not exists return_msg_at date;
 alter table public.patients add column if not exists lost_at date;
 -- Número do paciente na Nutrium (do endereço …/patients/NÚMERO/…), para o botão que abre o perfil dele lá
 alter table public.patients add column if not exists nutrium_id text;
+-- Paciente particular (fora da Nutrium): etiqueta discreta onde o nome aparece e contagem própria no mês
+alter table public.patients add column if not exists particular boolean not null default false;
 
 -- ---------- Consultas registradas no software (com anamnese) ----------
 create table if not exists public.consultations (
@@ -325,7 +327,8 @@ select
   r.last_date as last_response,
   p.return_msg_at,
   p.lost_at,
-  p.nutrium_id
+  p.nutrium_id,
+  p.particular
 from public.patients p
 left join lateral (
   select max((submitted_at at time zone 'America/Sao_Paulo')::date) as last_date

@@ -126,6 +126,7 @@ export function PatientPage({ id }) {
         onCopyDay=${copyDay}
         onEdit=${() => setEditing(true)}
         onReport=${() => setReporting(true)}
+        onParticular=${(v) => setData((d) => ({ ...d, patient: { ...d.patient, particular: v } }))}
       />
       <${SummaryCard} data=${data} />
       <${BodyCard}
@@ -205,7 +206,7 @@ export function PatientPage({ id }) {
       />`}`;
 }
 
-function Header({ patient, lastConsult, nextAppt, hasConsultations, onStart, onPast, onOpenNotes, onEdit, copyDate, onCopyDay, onReport }) {
+function Header({ patient, lastConsult, nextAppt, hasConsultations, onStart, onPast, onOpenNotes, onEdit, copyDate, onCopyDay, onReport, onParticular }) {
   const [copied, setCopied] = useState(false);
   const age = ageFrom(patient.birth_date);
   return html`
@@ -230,6 +231,7 @@ function Header({ patient, lastConsult, nextAppt, hasConsultations, onStart, onP
           <span class=${'badge ' + (patient.questionnaires_active ? 'badge-green' : '')}>
             Questionários: ${patient.questionnaires_active ? 'ativos' : 'pausados'}
           </span>
+          <${ParticularSwitch} patient=${patient} onChange=${onParticular} />
         </div>
       </div>
       <div class="patient-actions">
@@ -459,4 +461,22 @@ function NutriumLinkModal({ patient, current, onClose, onSaved }) {
         <button class="btn btn-primary" disabled=${busy || !nid} onClick=${() => save(nid)}>${busy ? 'Salvando…' : 'Salvar e abrir'}</button>
       </div>
     <//>`;
+}
+
+// Paciente particular (marcado à mão): etiqueta onde o nome aparece e contagem própria no "Atendimentos do mês".
+function ParticularSwitch({ patient, onChange }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  async function toggle() {
+    const v = !patient.particular;
+    setBusy(true); setError(null);
+    try { await run(supabase.from('patients').update({ particular: v }).eq('id', patient.id)); onChange(v); }
+    catch (err) { setError(/particular/.test(err?.message || '') ? 'Falta atualizar o banco: rode o supabase/schema.sql de novo no SQL Editor do Supabase.' : (err?.message || String(err))); }
+    finally { setBusy(false); }
+  }
+  return html`<label class="rec-switch" title="Marque se este paciente é particular (fora da Nutrium)">
+    <input type="checkbox" class="switch" checked=${!!patient.particular} disabled=${busy} onChange=${toggle} />
+    <span>Particular</span>
+    ${error && html`<span class="text-warn small"> ${error}</span>`}
+  </label>`;
 }

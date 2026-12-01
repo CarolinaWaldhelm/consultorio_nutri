@@ -648,3 +648,13 @@ body.drawer-open .prec-item { font-size: .82rem; }
 
 .name-tools { white-space: nowrap; }
 .name-tools .copy-name + .copy-name { margin-left: 3px; }
+
+/* Paciente particular: etiqueta discreta ao lado do nome; no calendário, um "P" pequeno */
+.tag-particular { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; border: 1px solid #c9b8e0; color: #6b4f93; background: #f6f1fb; font-size: .68rem; line-height: 1.5; vertical-align: middle; white-space: nowrap; }
+.cal-part { display: inline-block; margin-left: 3px; padding: 0 3px; border-radius: 4px; background: #efe6fa; color: #6b4f93; font-size: .62rem; font-weight: 700; line-height: 1.3; vertical-align: middle; }
+.month-stats .ms-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
+
+.month-stats table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.month-stats td { padding: 5px 2px; border-top: 1px solid var(--line); }
+.month-stats td.num { text-align: right; font-weight: 600; }
+.month-stats tr.total td { font-weight: 700; }

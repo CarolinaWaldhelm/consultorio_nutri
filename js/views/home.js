@@ -1,4 +1,5 @@
 import { html, useState, useEffect, useMemo } from '../lib/preact.js';
+import { MonthStats } from './monthstats.js';
 import { supabase, run } from '../lib/db.js';
 import { norm, fmtDate, fmtShort, daysAgoLabel, daysBetween, todayISO, onlyDigits, unique } from '../lib/util.js';
 import { loadAgenda, consultationEvents, matchEvent, windowDays } from '../lib/agenda.js';
@@ -6,7 +7,7 @@ import { planSends, consultSoonIds, DEFAULT_FREQUENCY, DEFAULT_START_DATE, DEFAU
 import { deliverNutrium } from '../lib/nutriumext.js';
 import { BACKUP_EVERY_DAYS } from '../lib/backup.js';
 import { ACTIVE_DAYS, isLost } from '../lib/nutrium.js';
-import { Modal, Field, ErrorBox, Loading, go, usePaged, CopyName } from './common.js';
+import { Modal, Field, ErrorBox, Loading, go, usePaged, CopyName, ParticularTag } from './common.js';
 import { TodoCard } from './todos.js';
 import { RoutinesCard } from './routines.js';
 import { CalendarCard } from './calendar.js';
@@ -163,12 +164,14 @@ export function Home() {
   // Filtro "atendidos há N dias": exatamente N dias ou até N dias.
   const [daysN, setDaysN] = useState('');
   const [daysMode, setDaysMode] = useState('exato');
+  const [onlyPart, setOnlyPart] = useState(false); // filtro: só pacientes particulares
   const nDays = /^\d+$/.test(daysN.trim()) ? Number(daysN.trim()) : null;
   const list = useMemo(() => {
     const nq = norm(q);
     // Na busca aparecem todos (inclusive os que passaram do prazo); na lista, só os atuais.
     return (patients || [])
       .filter((p) => (nq ? norm(p.name).includes(nq) : !isArchived(p)))
+      .filter((p) => !onlyPart || p.particular)
       .filter((p) => {
         if (nDays == null) return true;
         if (!p.last_consult) return false;
@@ -176,7 +179,7 @@ export function Home() {
         return daysMode === 'exato' ? d === nDays : d <= nDays;
       })
       .sort((a, b) => (b.last_consult || '').localeCompare(a.last_consult || '') || a.name.localeCompare(b.name));
-  }, [patients, q, scheduled, nDays, daysMode]);
+  }, [patients, q, scheduled, nDays, daysMode, onlyPart]);
 
   const [overdueShown, overdueMore] = usePaged(overdue, 'overdue');
   const [listShown, listMore] = usePaged(list, q + "|" + daysN + "|" + daysMode);
@@ -327,6 +330,10 @@ export function Home() {
             <input type="number" min="0" inputmode="numeric" placeholder="dias" value=${daysN} onInput=${(e) => setDaysN(e.target.value)} aria-label="Quantidade de dias" />
             dias
             ${daysN && html`<button class="btn btn-sm btn-ghost" onClick=${() => setDaysN('')}>Limpar</button>`}
+            <label class="rec-switch" title="Mostrar só os pacientes marcados como particular" style="margin-left:10px">
+              <input type="checkbox" class="switch" checked=${onlyPart} onChange=${() => setOnlyPart(!onlyPart)} />
+              <span>Só particulares</span>
+            </label>
           </div>
         </div>
         ${list.length === 0 && html`
@@ -340,7 +347,7 @@ export function Home() {
               ${listShown.map((p) => html`
                 <tr class="row-link" onClick=${() => go('/paciente/' + p.id)}>
                   <td>
-                    ${p.name}
+                    ${p.name}${p.particular ? html`<${ParticularTag} />` : ''}
                     ${!p.phone && html` <span class="badge badge-warn" title="Sem telefone: necessário para os questionários">sem telefone</span>`}
                     ${lost(p) ? html` <span class="badge badge-red" title="Marcado como paciente perdido">🚫 perdido</span>` : isArchived(p) && html` <span class="badge" title="Mais de ${ACTIVE_DAYS} dias sem consulta e nada marcado: fora das listas e dos questionários">+${ACTIVE_DAYS} dias</span>`}
                   </td>
@@ -355,7 +362,7 @@ export function Home() {
       </section>`}
 
     </div>
-    <aside class="home-side"><${RoutinesCard} /><${TodoCard} /></aside>
+    <aside class="home-side"><${MonthStats} agenda=${agenda} patients=${patients} nutAppts=${nutAppts} attendance=${apptMeta.att} /><${RoutinesCard} /><${TodoCard} /></aside>
     </div>
 
     ${peek && html`<${PatientPeek} event=${peek} onClose=${() => setPeek(null)} />`}

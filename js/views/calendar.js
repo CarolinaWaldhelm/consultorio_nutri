@@ -77,10 +77,10 @@ function EventBlock({ it, top, height, past, onOpen }) {
   const w = 100 / it.lanes;
   return html`
     <button class=${cls} style=${`top:${top}px;height:${height}px;left:calc(${it.lane * w}% + 2px);width:calc(${w}% - 4px)`}
-      title=${`${ev.time}–${fromMin(endMin(ev))} · ${ev.patient?.name || ev.patientName}${ev.patient ? '' : ' (não vinculado)'}`}
+      title=${`${ev.time}–${fromMin(endMin(ev))} · ${ev.patient?.name || ev.patientName}${ev.patient?.particular ? ' (particular)' : ''}${ev.patient ? '' : ' (não vinculado)'}`}
       onClick=${() => onOpen(ev)}>
       <span class="cal-ev-time">${ev.time}–${fromMin(endMin(ev))}${first ? html` <span class="cal-badge">1ª</span>` : ''}${ev.patient ? '' : ' ⚠️'}${conf}${ev.attendance === 'faltou' ? ' · faltou' : ''}</span>
-      <span class="cal-ev-name">${ev.patient?.name || ev.patientName}</span>
+      <span class="cal-ev-name">${ev.patient?.name || ev.patientName}</span>${ev.patient?.particular ? html`<span class="cal-part" title="Paciente particular">P</span>` : ''}
     </button>`;
 }
 
@@ -125,7 +125,7 @@ function TimeGrid({ days, byDate, today, now, onOpen }) {
         <div class="cal-allday">
           <div class="cal-gutter small muted">dia todo</div>
           ${days.map((d) => html`<div>${(byDate[d] || []).filter((e) => !e.time).map((ev) => html`
-            <button class=${'cal-chip' + (ev.patient ? '' : ' unlinked')} onClick=${() => onOpen(ev)}>${ev.patient?.name || ev.patientName}</button>`)}</div>`)}
+            <button class=${'cal-chip' + (ev.patient ? '' : ' unlinked')} onClick=${() => onOpen(ev)}>${ev.patient?.name || ev.patientName}${ev.patient?.particular ? html`<span class="cal-part" title="Paciente particular">P</span>` : ''}</button>`)}</div>`)}
         </div>`}
       <div class="cal-body" ref=${scroller}>
         <div class="cal-inner" style=${`height:${hours.length * HOUR_PX}px`}>
@@ -157,7 +157,7 @@ function MonthGrid({ period, byDate, today, onOpen, onDay }) {
             <button class="cal-mnum" onClick=${() => onDay(d)} title="Ver o dia">${parse(d).getUTCDate()}</button>
             ${evs.slice(0, 3).map((ev) => html`
               <button class=${'cal-chip' + (ev.patient ? '' : ' unlinked') + (d < today ? ' past' : '') + ' ' + statusClass(ev)} onClick=${() => onOpen(ev)}>
-                ${ev.time ? ev.time + ' ' : ''}<span class="cal-ev-name">${ev.patient?.name || ev.patientName}</span>${statusIcons(ev)}
+                ${ev.time ? ev.time + ' ' : ''}<span class="cal-ev-name">${ev.patient?.name || ev.patientName}</span>${ev.patient?.particular ? html`<span class="cal-part" title="Paciente particular">P</span>` : ''}${statusIcons(ev)}
               </button>`)}
             ${evs.length > 3 && html`<button class="cal-more" onClick=${() => onDay(d)}>+${evs.length - 3} consulta(s)</button>`}
           </div>`;
