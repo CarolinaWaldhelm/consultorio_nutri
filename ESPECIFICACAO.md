@@ -203,7 +203,7 @@ Em todos os casos, aparece uma tela de revisão com os valores antes de salvar.
 **Lista fixa de medidas:**
 
 - Básicas: peso (kg), altura (cm). O IMC é calculado.
-- Circunferências (cm): cintura, quadril, abdômen, braço, coxa.
+- Circunferências (cm): busto, cintura, quadril, abdômen, braço, coxa.
 - Bioimpedância: % gordura, massa gorda (kg), massa magra (kg), massa muscular esquelética (kg),
   água corporal (%), gordura visceral (nível), TMB do aparelho (kcal).
 - O que vier fora da lista é guardado como observação, sem gráfico.

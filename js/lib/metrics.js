@@ -4,6 +4,7 @@ import { norm } from './util.js';
 export const METRICS = [
   { key: 'peso', label: 'Peso', unit: 'kg', group: 'Básicas', aliases: ['peso', 'massa corporal', 'weight'] },
   { key: 'altura', label: 'Altura', unit: 'cm', group: 'Básicas', aliases: ['altura', 'estatura', 'height'] },
+  { key: 'busto', label: 'Busto', unit: 'cm', group: 'Circunferências', aliases: ['perimetro do busto', 'circunferencia do busto', 'perimetro toracico', 'circunferencia toracica', 'busto', 'torax', 'peito', 'chest', 'bust'] },
   { key: 'cintura', label: 'Cintura', unit: 'cm', group: 'Circunferências', aliases: ['perimetro da cintura', 'circunferencia da cintura', 'cintura', 'waist'] },
   { key: 'quadril', label: 'Quadril', unit: 'cm', group: 'Circunferências', aliases: ['perimetro do quadril', 'circunferencia do quadril', 'quadril', 'hip'] },
   { key: 'abdomen', label: 'Abdômen', unit: 'cm', group: 'Circunferências', aliases: ['perimetro abdominal', 'circunferencia abdominal', 'abdominal', 'abdomen'] },
