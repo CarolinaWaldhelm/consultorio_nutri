@@ -248,6 +248,9 @@ alter table public.appointment_reminders add column if not exists response_note 
 alter table public.appointment_reminders add column if not exists responded_at timestamptz;
 -- Remarcação: dias da semana (seg a sex; sem sábado) e faixas de horário preferidos ({ days: ['seg', ...], slots: ['09-11', ...] })
 alter table public.appointment_reminders add column if not exists response_prefs jsonb;
+-- Por onde o lembrete foi mandado (o mesmo lembrete pode ir pelos dois): ✉️ Nutrium e/ou 📲 WhatsApp
+alter table public.appointment_reminders add column if not exists nutrium_at timestamptz;
+alter table public.appointment_reminders add column if not exists whatsapp_at timestamptz;
 
 -- Comparecimento marcado pela nutricionista (sem marcação, conta "veio" se houver consulta registrada no dia)
 create table if not exists public.appointment_attendance (

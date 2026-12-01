@@ -4,11 +4,14 @@ import { html, useState, useEffect, useRef, useMemo } from '../lib/preact.js';
 import { supabase, run } from '../lib/db.js';
 import { fmtDate, todayISO, nowHM } from '../lib/util.js';
 import { loadAgenda, consultationEvents, matchEvent, hasEnded } from '../lib/agenda.js';
-import { apptReminderList, fillApptMessage, whatsappUrl, whatsappNumber, newToken, confirmLink, DEFAULT_APPT_MESSAGE, fillRebookMessage, DEFAULT_REBOOK_MESSAGE, fillNoShowMessage, DEFAULT_NOSHOW_MESSAGE } from '../lib/questionnaires.js';
+import { apptReminderList, fillApptMessage, whatsappUrl, whatsappNumber, channelColumn, newToken, confirmLink, DEFAULT_APPT_MESSAGE, fillRebookMessage, DEFAULT_REBOOK_MESSAGE, fillNoShowMessage, DEFAULT_NOSHOW_MESSAGE } from '../lib/questionnaires.js';
 import { RESPONSE_LABEL, prefsText, attendanceOf, STATUS_LABEL, CANCEL_REASONS, lateAfterConfirm } from '../lib/appointments.js';
 import { syncSnapshot, cancelledEvents } from '../lib/snapshot.js';
 import { ErrorBox, Loading, CopyName } from './common.js';
 import { deliverNutrium } from '../lib/nutriumext.js';
+
+// Dia (em São Paulo) de um horário salvo.
+const spDay = (ts) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date(ts));
 
 const WEEKDAY = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 function plusDays(iso, n) { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
@@ -76,7 +79,9 @@ export function ApptRemindersTab({ data, reload }) {
     const win = via === 'whatsapp' ? window.open('', '_blank') : null;
     if (via === 'copy') await deliverNutrium({ name: ev.patient.name, kind: 'consulta_lembrete', text });
     try {
-      await run(supabase.from('appointment_reminders').insert({ patient_id: ev.patient.id, event_key: ev.key, event_date: ev.start, event_time: ev.time || null, token }));
+      const row = { patient_id: ev.patient.id, event_key: ev.key, event_date: ev.start, event_time: ev.time || null, token };
+      try { await run(supabase.from('appointment_reminders').insert({ ...row, [channelColumn(via)]: new Date().toISOString() })); }
+      catch (err) { if (/nutrium_at|whatsapp_at/.test(err?.message || '')) await run(supabase.from('appointment_reminders').insert(row)); else throw err; } // banco ainda sem as colunas
       if (via === 'whatsapp') {
         const url = whatsappUrl(ev.patient.phone, text);
         if (win) win.location.href = url; else window.open(url, '_blank');
@@ -90,10 +95,16 @@ export function ApptRemindersTab({ data, reload }) {
     }
   }
   const [copiedKey, setCopiedKey] = useState(null);
-  async function copyAgain(ev) {
-    await deliverNutrium({ name: ev.patient.name, kind: 'consulta_lembrete', text: fillApptMessage(template, { name: ev.patient.name, date: ev.start, time: ev.time, link: ev.meet, confirm: confirmLink(ev.sentRow.token) }, today) });
-    setCopiedKey(ev.key);
-    setTimeout(() => setCopiedKey((x) => (x === ev.key ? null : x)), 3000);
+  // Mandar de novo o mesmo lembrete (mesmo link de confirmação), por 📋 Nutrium ou 📲 WhatsApp, anotando o canal.
+  async function sendAgain(ev, via) {
+    const text = fillApptMessage(template, { name: ev.patient.name, date: ev.start, time: ev.time, link: ev.meet, confirm: confirmLink(ev.sentRow.token) }, today);
+    if (via === 'whatsapp') window.open(whatsappUrl(ev.patient.phone, text), '_blank');
+    else {
+      await deliverNutrium({ name: ev.patient.name, kind: 'consulta_lembrete', text });
+      setCopiedKey(ev.key);
+      setTimeout(() => setCopiedKey((x) => (x === ev.key ? null : x)), 3000);
+    }
+    try { await run(supabase.from('appointment_reminders').update({ [channelColumn(via)]: new Date().toISOString() }).eq('id', ev.sentRow.id)); load(); } catch (_) { /* banco ainda sem as colunas */ }
   }
   async function queueSend(via = 'whatsapp') {
     const ev = byKey.get(queue.ids[queue.pos]);
@@ -185,7 +196,10 @@ export function ApptRemindersTab({ data, reload }) {
                   ${ev.sentRow.response_note ? html`<${PatientNote} text=${ev.sentRow.response_note} />` : ''}
                 </td>
                 <td class="row-actions"><span class="badge badge-green">✓ Enviado</span>
-                  <button class="btn btn-sm btn-ghost" title="Copia de novo a mensagem com o mesmo link de confirmação, para colar na Nutrium" onClick=${() => copyAgain(ev)}>${copiedKey === ev.key ? '✓ Copiada' : '📋 Copiar de novo'}</button>
+                  ${ev.sentRow.nutrium_at ? html`<span class="chan" title="Mandado pela Nutrium">✉️ ${fmtDate(spDay(ev.sentRow.nutrium_at)).slice(0, 5)}</span>` : ''}
+                  ${ev.sentRow.whatsapp_at ? html`<span class="chan" title="Mandado pelo WhatsApp">📲 ${fmtDate(spDay(ev.sentRow.whatsapp_at)).slice(0, 5)}</span>` : ''}
+                  <button class="btn btn-sm btn-ghost" title="Copia de novo a mensagem com o mesmo link de confirmação, para colar na Nutrium" onClick=${() => sendAgain(ev, 'copy')}>${copiedKey === ev.key ? '✓ Copiada' : '📋 Copiar de novo'}</button>
+                  <button class="btn btn-sm btn-ghost" disabled=${!whatsappNumber(ev.patient.phone)} title="Abre o WhatsApp com a mesma mensagem e o mesmo link de confirmação" onClick=${() => sendAgain(ev, 'whatsapp')}>📲 WhatsApp</button>
                   <button class="btn btn-sm btn-ghost" onClick=${() => undo(ev.sentRow)}>Desfazer</button></td>
               </tr>`)}
           </tbody>

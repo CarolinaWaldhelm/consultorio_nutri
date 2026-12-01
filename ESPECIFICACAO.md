@@ -908,3 +908,8 @@ no `extensao-nutrium/README.md`):
   **marcada com 1 hora** na agenda → Primeiras consultas; quem já tem consulta anterior e foi **marcado com meia hora** →
   Retornos (um retorno que se alongou continua retorno). Fonte: agenda do Google; para os meses de **antes** do começo
   da agenda, a planilha da Nutrium (ela não diz o que foi cancelado, por isso não é somada nos meses da agenda).
+
+- **Lembretes de consulta já enviados** (01/12/2026, igual aos questionários): mostram por onde foram mandados
+  (**✉️ dd/mm** Nutrium e/ou **📲 dd/mm** WhatsApp; colunas `appointment_reminders.nutrium_at` / `whatsapp_at`) e têm
+  **📋 Copiar de novo** e **📲 WhatsApp**, que mandam a mesma mensagem com o mesmo link de confirmação e anotam o canal
+  (para mandar pelos dois: copiar para a Nutrium e também pelo WhatsApp).
