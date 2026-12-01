@@ -220,7 +220,7 @@ export function Home() {
 
   return html`
     <div class="home-layout">
-    <aside class="home-side home-left"><${MonthStats} agenda=${agenda} patients=${patients} nutAppts=${nutAppts} attendance=${apptMeta.att} /></aside>
+    <aside class="home-side home-left"><${MonthStats} agenda=${agenda} patients=${patients} attendance=${apptMeta.att} /></aside>
     <div class="home-main">
     <div class="page-head">
       <h1>Pacientes</h1>

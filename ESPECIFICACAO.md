@@ -901,7 +901,10 @@ no `extensao-nutrium/README.md`):
   questionários, listas, janela do calendário, ficha) vai a etiqueta discreta **"particular"** (lilás); na lista "Todos
   os pacientes" também, e no calendário um **"P"** pequeno depois do nome. Filtro **"Só particulares"** em "Todos os
   pacientes".
-- **📊 Atendimentos do mês** (coluna da **esquerda** da tela inicial, a pedido; com ‹ › para trocar o mês): consultas que já
-  terminaram, sem as marcadas como faltou/cancelou/remarcou, separadas por **duração** (agenda do Google; sem ela, a
-  planilha da Nutrium): **Primeiras consultas** = 1 hora (45 min ou mais) de paciente Nutrium; **Particulares** =
-  paciente marcado como particular (sempre 1 hora, mesmo no retorno); **Retornos** = meia hora; e o total.
+- **📊 Atendimentos do mês** (coluna da **esquerda** da tela inicial, a pedido; ‹ › e **"🔎 Ver outro mês"** para
+  qualquer mês anterior): consultas que já terminaram, sem as marcadas como faltou/cancelou/remarcou. **Regra (a pedido,
+  não pela duração real):** paciente **particular** → Particulares (inclusive retornos); paciente **sem nenhuma consulta
+  anterior** (histórico da planilha da Nutrium, agenda e consultas registradas) → Primeiras consultas; consulta
+  **marcada com 1 hora** na agenda → Primeiras consultas; quem já tem consulta anterior e foi **marcado com meia hora** →
+  Retornos (um retorno que se alongou continua retorno). Fonte: agenda do Google; para os meses de **antes** do começo
+  da agenda, a planilha da Nutrium (ela não diz o que foi cancelado, por isso não é somada nos meses da agenda).

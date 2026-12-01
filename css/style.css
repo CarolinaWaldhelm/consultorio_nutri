@@ -659,3 +659,5 @@ body.drawer-open .prec-item { font-size: .82rem; }
 .month-stats td { padding: 5px 2px; border-top: 1px solid var(--line); }
 .month-stats td.num { text-align: right; font-weight: 600; }
 .month-stats tr.total td { font-weight: 700; }
+.month-stats .ms-pick { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; font-size: .8rem; color: var(--muted); }
+.month-stats .ms-pick input { width: auto; max-width: 130px; padding: 2px 6px; font-size: .8rem; }
