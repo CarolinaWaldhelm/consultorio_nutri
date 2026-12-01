@@ -763,6 +763,8 @@ vez o botão pede para colar o endereço do perfil (qualquer endereço com `/pat
   Versão 1.6.1: `app.nutrium.com/patients` não existe (404). O 👤 abre a **página inicial** da Nutrium até a extensão
   aprender o endereço da lista de pacientes: a página de onde ela entra num perfil (referrer ou troca de página) vira o
   lugar que o 👤 abre (`listUrl`; conversas e perfis não contam; um endereço com "patient/client" não é trocado por um sem).
+  Versão 1.6.2: página de erro (título "Erro" / "Página não encontrada") nunca vira lista; se o endereço guardado der
+  erro, a extensão o esquece (`badPaths`) e, com um pedido aberto, vai para a página inicial mantendo o aviso.
 
 Ao lado do **⧉** há o botão **💬**: copia o nome e abre (ou volta para) a aba de conversas da Nutrium
 (`https://app.nutrium.com/professionals/conversations`, sempre a mesma aba, de nome "nutrium"); lá ela cola o nome na

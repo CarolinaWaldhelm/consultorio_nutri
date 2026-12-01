@@ -36,6 +36,7 @@ function nameLines() {
   const lines = ((document.body && document.body.innerText) || '').split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 80);
   return [...new Set(lines.filter((l) => l.length <= 80 && NAME_LINE.test(l)).map(norm))].slice(0, 15);
 }
+const isErrorPage = () => /^erro\b|not found|404/i.test(document.title) || /p[áa]gina n[ãa]o encontrada/i.test(((document.body && document.body.innerText) || '').slice(0, 2000));
 let learnedPath = '';
 let prevPath = ''; // página anterior dentro da Nutrium (quando ela troca de página sem recarregar)
 async function learnHere() {
@@ -43,6 +44,11 @@ async function learnHere() {
   const id = profileId();
   const pair = await chrome.runtime.sendMessage({ type: 'pair-peek' });
   if (!id) {
+    // Página de erro (404): se a extensão tinha guardado este endereço como "lista de pacientes", esquece e vai para o início.
+    if (isErrorPage()) {
+      await chrome.runtime.sendMessage({ type: 'bad-path', path: location.pathname + location.search });
+      if (pair) { location.replace('/'); return; }
+    }
     if (pair && learnedPath !== location.pathname) { learnedPath = location.pathname; toast(`Consultório Nutri: abra o perfil de ${pair.name} e eu guardo o link para as próximas vezes.`, false, true); }
     return;
   }

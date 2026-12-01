@@ -40,16 +40,29 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   if (msg.type === 'find') { findProfile(msg.name).then((id) => reply({ id })); return true; }
   if (msg.type === 'pair') {
     chrome.storage.session.set({ pair: { name: msg.name, pid: msg.pid, siteTab: _sender.tab && _sender.tab.id, at: Date.now() } })
-      .then(() => chrome.storage.local.get('listUrl')).then(({ listUrl }) => openNutrium(listUrl || HOME));
+      .then(() => chrome.storage.local.get(['listUrl', 'badPaths']))
+      .then(({ listUrl, badPaths }) => openNutrium(listUrl && !(badPaths || []).includes(listUrl) && listUrl !== 'https://app.nutrium.com/patients' ? listUrl : HOME));
     return false;
   }
   if (msg.type === 'pair-peek') { getPair().then((p) => reply(p ? { name: p.name } : null)); return true; }
   if (msg.type === 'learn') { learnProfile(msg).then(reply); return true; }
   // Página de onde ela entrou num perfil (normalmente a lista de pacientes): vira o lugar que o 👤 abre.
+  if (msg.type === 'bad-path') {
+    // Endereço que deu erro: nunca mais vale como lista de pacientes.
+    chrome.storage.local.get(['listUrl', 'badPaths']).then(({ listUrl, badPaths }) => {
+      const url = 'https://app.nutrium.com' + String(msg.path || '');
+      const bad = [...new Set([...(badPaths || []), url])].slice(-20);
+      const upd = { badPaths: bad };
+      chrome.storage.local.set(upd);
+      if (listUrl === url) chrome.storage.local.remove('listUrl');
+    }).then(() => reply(true));
+    return true;
+  }
   if (msg.type === 'list-path') {
     const path = String(msg.path || '');
-    if (path.startsWith('/') && !/^\/(?:professionals\/)?patients\/\d+/.test(path) && !/conversations/.test(path)) {
-      chrome.storage.local.get('listUrl').then(({ listUrl }) => {
+    if (path.startsWith('/') && path !== '/patients' && !/^\/(?:professionals\/)?patients\/\d+/.test(path) && !/conversations/.test(path)) {
+      chrome.storage.local.get(['listUrl', 'badPaths']).then(({ listUrl, badPaths }) => {
+        if ((badPaths || []).includes('https://app.nutrium.com' + path)) return;
         const keep = listUrl && /patient|client/i.test(listUrl) && !/patient|client/i.test(path);
         if (!keep) chrome.storage.local.set({ listUrl: 'https://app.nutrium.com' + path });
       });
