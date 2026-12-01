@@ -28,6 +28,42 @@ start();
 lookup();
 chrome.runtime.onMessage.addListener((msg) => { if (msg.type === 'go') { start(); lookup(); watchProfile(); } });
 
+/** Caminho rápido: pergunta o nome direto ao endereço de busca da Nutrium (aprendido na busca do "Enviar para"). */
+async function fetchLookup(p) {
+  if (!(await chrome.runtime.sendMessage({ type: 'pair-claim' }))) return;
+  toast(`Consultório Nutri: procurando ${p.name} na Nutrium…`, false, true);
+  const want = norm(p.name).split(' ').filter(Boolean);
+  const tries = [p.name, `${want[0]} ${want[want.length - 1]}`, want[0]];
+  try {
+    for (const q of [...new Set(tries)]) {
+      const url = p.searchUrl.replace('__Q__', encodeURIComponent(q));
+      const res = await fetch(url, { credentials: 'include', headers: { Accept: 'application/json, text/javascript, */*' } });
+      if (!res.ok) throw new Error('busca ' + res.status);
+      const data = await res.json();
+      const ids = idsFromResults(data, p.name);
+      if (ids.length) { await chrome.runtime.sendMessage({ type: 'pair-cands', cands: ids.slice(0, 4) }); return; }
+    }
+    throw new Error('sem resultado');
+  } catch (_) {
+    await chrome.runtime.sendMessage({ type: 'pair-fallback' }); // tenta pelo caminho das mensagens
+  }
+}
+/** Procura, na resposta da busca, os itens com o nome do paciente e devolve os números deles (nome exato primeiro). */
+function idsFromResults(data, name) {
+  const want = norm(name).split(' ').filter(Boolean);
+  const exact = [], partial = [];
+  const walk = (o, depth) => {
+    if (!o || typeof o !== 'object' || depth > 6) return;
+    if (Array.isArray(o)) { o.forEach((x) => walk(x, depth + 1)); return; }
+    const strs = Object.values(o).filter((v) => typeof v === 'string');
+    const nums = Object.entries(o).filter(([k, v]) => /^\d{3,}$/.test(String(v)) && /id$/i.test(k)).map(([, v]) => String(v));
+    if (nums.length && strs.some((t) => nameMatch(t, want))) (strs.some((t) => norm(t) === norm(name)) ? exact : partial).push(...nums);
+    Object.values(o).forEach((v) => walk(v, depth + 1));
+  };
+  walk(data, 0);
+  return [...new Set([...exact, ...partial])];
+}
+
 /** 👤 de um paciente ainda desconhecido: abre o "Enviar mensagem", busca o nome no "Enviar para" e vai para o perfil
  *  com o número encontrado (a página do perfil confere o nome antes de guardar). */
 let looking = false;
@@ -36,6 +72,7 @@ async function lookup() {
   looking = true;
   try {
     const p = await chrome.runtime.sendMessage({ type: 'pair-peek' });
+    if (p && p.mode === 'fetch' && !p.claimed && window === window.top) { await fetchLookup(p); return; }
     if (!p || p.mode !== 'lookup' || p.claimed) return;
     const top = window === window.top;
     if (top) toast(`Consultório Nutri: procurando ${p.name} na Nutrium…`, false, true);
@@ -220,6 +257,7 @@ async function pickSelect2(name) {
   // 2º jeito: os comandos do próprio Select2, dentro da página (a Nutrium busca os pacientes no servidor ao digitar).
   const r = await chrome.runtime.sendMessage({ type: 'select2', name });
   lastIds = (r && r.ids) || [];
+  if (r && r.ok && r.searchUrl) chrome.runtime.sendMessage({ type: 'search-url', url: r.searchUrl });
   info.select2 += ` · Select2 da página: ${r && r.ok ? 'escolhido' : (r && r.err) || 'não escolhido'}`;
   await sleep(300);
   if (isChosen() || (r && r.ok)) return true;

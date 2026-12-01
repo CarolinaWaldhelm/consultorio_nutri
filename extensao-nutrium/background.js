@@ -40,14 +40,27 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   if (msg.type === 'find') { findProfile(msg.name).then((id) => reply({ id })); return true; }
   if (msg.type === 'pair') {
     // Procura sozinha: abre as conversas, busca o nome no "Enviar para" e tenta o perfil com o número encontrado.
-    chrome.storage.session.set({ pair: { name: msg.name, pid: msg.pid, siteTab: _sender.tab && _sender.tab.id, at: Date.now(), mode: 'lookup', claimed: false } })
-      .then(() => openNutrium(NUTRIUM));
+    // Se já sabe o endereço da busca, pergunta direto de qualquer página da Nutrium (mais rápido); senão, pelas mensagens.
+    chrome.storage.local.get('searchUrl').then(({ searchUrl }) =>
+      chrome.storage.session.set({ pair: { name: msg.name, pid: msg.pid, siteTab: _sender.tab && _sender.tab.id, at: Date.now(), mode: searchUrl ? 'fetch' : 'lookup', claimed: false, searchUrl: searchUrl || null } })
+        .then(() => openNutrium(searchUrl ? HOME : NUTRIUM)));
     return false;
   }
-  if (msg.type === 'pair-peek') { getPair().then((p) => reply(p ? { name: p.name, mode: p.mode, claimed: p.claimed, cands: p.cands || null } : null)); return true; }
+  if (msg.type === 'pair-peek') { getPair().then((p) => reply(p ? { name: p.name, mode: p.mode, claimed: p.claimed, cands: p.cands || null, searchUrl: p.searchUrl || null } : null)); return true; }
+  if (msg.type === 'search-url') { if (msg.url) chrome.storage.local.set({ searchUrl: msg.url }); return false; }
+  // A pergunta direta falhou: esquece o endereço e faz pelo caminho das mensagens.
+  if (msg.type === 'pair-fallback') {
+    getPair().then(async (p) => {
+      await chrome.storage.local.remove('searchUrl');
+      if (p) await chrome.storage.session.set({ pair: { ...p, mode: 'lookup', claimed: false, searchUrl: null } });
+      if (_sender.tab) chrome.tabs.update(_sender.tab.id, { url: NUTRIUM });
+      reply(true);
+    });
+    return true;
+  }
   if (msg.type === 'pair-claim') {
     getPair().then(async (p) => {
-      if (!p || p.mode !== 'lookup' || p.claimed) return reply(false);
+      if (!p || (p.mode !== 'lookup' && p.mode !== 'fetch') || p.claimed) return reply(false);
       await chrome.storage.session.set({ pair: { ...p, claimed: true } });
       reply(true);
     });
@@ -165,7 +178,23 @@ async function select2Pick(name) {
     try { const o = el.selectedOptions && el.selectedOptions[0]; if (o) for (const v of Object.values(o.dataset || {})) if (/^\d{3,}$/.test(String(v))) out.push(String(v)); } catch (_) {}
     return [...new Set(out.filter((x) => /^\d+$/.test(x)))];
   };
-  const done = (ok, extra) => ({ ok, ids: ok ? idsOf() : [], err: ok ? '' : [extra, ...notes].filter(Boolean).join(' · ') });
+  // Endereço que a Nutrium consulta ao buscar um nome (para a extensão poder perguntar direto, sem abrir as mensagens).
+  const searchUrlOf = () => {
+    try {
+      const q1 = want[0];
+      const hit = performance.getEntriesByType('resource').map((e) => e.name).reverse()
+        .find((u) => { try { const x = new URL(u, location.href); return x.origin === location.origin && [...x.searchParams.values()].some((v) => norm(v) === q1 || norm(v) === norm(name) || norm(v) === `${want[0]} ${want[want.length - 1]}`); } catch (_) { return false; } });
+      if (!hit) return null;
+      const x = new URL(hit, location.href);
+      for (const [k, v] of [...x.searchParams.entries()]) {
+        const nv = norm(v);
+        if (nv === q1 || nv === norm(name) || nv === `${want[0]} ${want[want.length - 1]}`) x.searchParams.set(k, '__Q__');
+      }
+      if (/^\d+$/.test(x.searchParams.get('_') || '')) x.searchParams.delete('_'); // "anti-cache" do jQuery
+      return x.pathname + x.search;
+    } catch (_) { return null; }
+  };
+  const done = (ok, extra) => ({ ok, ids: ok ? idsOf() : [], searchUrl: searchUrlOf(), err: ok ? '' : [extra, ...notes].filter(Boolean).join(' · ') });
 
   const chosenText = () => (box && box.querySelector('.select2-chosen') || {}).textContent || '';
   const isOk = () => !!el.value && match(chosenText() || '');

@@ -770,6 +770,10 @@ vez o botão pede para colar o endereço do perfil (qualquer endereço com `/pat
   (valor do campo e números dos dados do resultado do Select2). Vai para `/patients/<número>/information` e só guarda se a
   página mostrar o nome pedido; senão tenta o próximo número (até 4) e, sem nenhum, volta ao modo manual ("abra o perfil
   de Fulano"). Nada é enviado: o quadro de mensagem é só usado para a busca.
+  Versão 1.7.1: na busca pelo "Enviar para", a extensão anota o **endereço que a Nutrium consulta** (`searchUrl`, tirado da
+  lista de requisições da página, com o nome trocado por `__Q__`). Dali em diante o 👤 abre a página inicial da Nutrium e
+  pergunta direto a esse endereço (`fetch` com o login dela), pega os números dos itens com o nome e vai para o perfil,
+  sem abrir as mensagens. Se a pergunta direta falhar, esquece o endereço e volta pelo caminho das mensagens.
 
 Ao lado do **⧉** há o botão **💬**: copia o nome e abre (ou volta para) a aba de conversas da Nutrium
 (`https://app.nutrium.com/professionals/conversations`, sempre a mesma aba, de nome "nutrium"); lá ela cola o nome na
