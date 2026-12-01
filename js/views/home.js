@@ -220,6 +220,7 @@ export function Home() {
 
   return html`
     <div class="home-layout">
+    <aside class="home-side home-left"><${MonthStats} agenda=${agenda} patients=${patients} nutAppts=${nutAppts} attendance=${apptMeta.att} /></aside>
     <div class="home-main">
     <div class="page-head">
       <h1>Pacientes</h1>
@@ -362,7 +363,7 @@ export function Home() {
       </section>`}
 
     </div>
-    <aside class="home-side"><${MonthStats} agenda=${agenda} patients=${patients} nutAppts=${nutAppts} attendance=${apptMeta.att} /><${RoutinesCard} /><${TodoCard} /></aside>
+    <aside class="home-side"><${RoutinesCard} /><${TodoCard} /></aside>
     </div>
 
     ${peek && html`<${PatientPeek} event=${peek} onClose=${() => setPeek(null)} />`}

@@ -274,15 +274,16 @@ textarea { resize: vertical; min-height: 44px; }
 .labs th.ref, .labs td.ref { white-space: nowrap; }
 .lab-legend { margin-top: 8px; }
 
-/* Tela inicial: coluna central (todas as tabelas com a mesma largura) + lembretes na lateral */
+/* Tela inicial: atendimentos do mês à esquerda, coluna central (tabelas com a mesma largura) e lembretes à direita */
 .container.wide { max-width: 1560px; padding-left: 20px; padding-right: 20px; }
-.home-layout { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 18px; align-items: start; }
+.home-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr) 270px; gap: 18px; align-items: start; }
 .home-main { min-width: 0; }
 .home-side { position: sticky; top: 76px; padding-top: 52px; display: flex; flex-direction: column; gap: 16px; max-height: calc(100vh - 90px); overflow-y: auto; }
 .home-side .card { margin-bottom: 0; }
 @media (max-width: 1000px) {
   .home-layout { grid-template-columns: 1fr; }
   .home-side { position: static; padding-top: 0; order: -1; max-height: none; overflow: visible; }
+  .home-left { order: -2; }
 }
 .todo-add { display: flex; gap: 6px; margin-bottom: 8px; }
 .todo-list { list-style: none; padding: 0; margin: 0; }
