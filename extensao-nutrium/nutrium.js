@@ -37,6 +37,7 @@ function nameLines() {
   return [...new Set(lines.filter((l) => l.length <= 80 && NAME_LINE.test(l)).map(norm))].slice(0, 15);
 }
 let learnedPath = '';
+let prevPath = ''; // página anterior dentro da Nutrium (quando ela troca de página sem recarregar)
 async function learnHere() {
   if (window !== window.top || !location.hostname.endsWith('nutrium.com')) return;
   const id = profileId();
@@ -47,6 +48,10 @@ async function learnHere() {
   }
   if (learnedPath === location.pathname) return;
   learnedPath = location.pathname;
+  // De onde ela veio (a lista de pacientes): pela troca de página dentro da Nutrium ou pelo endereço anterior.
+  let from = prevPath;
+  try { if (!from && document.referrer && new URL(document.referrer).hostname === location.hostname) from = new URL(document.referrer).pathname + new URL(document.referrer).search; } catch (_) {}
+  if (from) chrome.runtime.sendMessage({ type: 'list-path', path: from });
   const want = pair ? norm(pair.name) : '';
   let names = [], has = false;
   for (let i = 0; i < 24; i++) { // espera a página mostrar o nome (até ~12 s)
@@ -67,7 +72,7 @@ async function learnHere() {
 function watchProfile() { learnHere().catch(() => {}); }
 watchProfile();
 // A Nutrium pode trocar de página sem recarregar: confere o endereço de vez em quando.
-if (window === window.top) { let last = location.pathname; setInterval(() => { if (location.pathname !== last) { last = location.pathname; watchProfile(); } }, 1000); }
+if (window === window.top) { let last = location.pathname + location.search; setInterval(() => { const now = location.pathname + location.search; if (now !== last) { prevPath = last; last = now; watchProfile(); } }, 1000); }
 
 /** O quadro "Enviar mensagem": o pedaço da página que tem "Enviar para", "Assunto" e a caixa de mensagem. */
 function findModal() {

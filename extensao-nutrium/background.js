@@ -2,7 +2,7 @@
 // "Enviar mensagem". Nada é enviado sozinho: quem clica em enviar é a nutricionista.
 const NUTRIUM = 'https://app.nutrium.com/professionals/conversations';
 const MAX_AGE = 2 * 60 * 1000; // pedidos com mais de 2 minutos são descartados
-const PATIENTS = 'https://app.nutrium.com/patients';
+const HOME = 'https://app.nutrium.com/'; // a lista de pacientes é aprendida (página de onde ela entra nos perfis)
 const PAIR_AGE = 10 * 60 * 1000; // "entre no perfil de Fulano" vale por 10 minutos
 
 async function openNutrium(url = NUTRIUM) {
@@ -40,11 +40,22 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   if (msg.type === 'find') { findProfile(msg.name).then((id) => reply({ id })); return true; }
   if (msg.type === 'pair') {
     chrome.storage.session.set({ pair: { name: msg.name, pid: msg.pid, siteTab: _sender.tab && _sender.tab.id, at: Date.now() } })
-      .then(() => openNutrium(PATIENTS));
+      .then(() => chrome.storage.local.get('listUrl')).then(({ listUrl }) => openNutrium(listUrl || HOME));
     return false;
   }
   if (msg.type === 'pair-peek') { getPair().then((p) => reply(p ? { name: p.name } : null)); return true; }
   if (msg.type === 'learn') { learnProfile(msg).then(reply); return true; }
+  // Página de onde ela entrou num perfil (normalmente a lista de pacientes): vira o lugar que o 👤 abre.
+  if (msg.type === 'list-path') {
+    const path = String(msg.path || '');
+    if (path.startsWith('/') && !/^\/(?:professionals\/)?patients\/\d+/.test(path) && !/conversations/.test(path)) {
+      chrome.storage.local.get('listUrl').then(({ listUrl }) => {
+        const keep = listUrl && /patient|client/i.test(listUrl) && !/patient|client/i.test(path);
+        if (!keep) chrome.storage.local.set({ listUrl: 'https://app.nutrium.com' + path });
+      });
+    }
+    return false;
+  }
   // A primeira parte da página que achar o botão "Enviar mensagem" assume o pedido (as outras ficam quietas).
   if (msg.type === 'claim') {
     getPending().then(async (p) => {
