@@ -81,9 +81,10 @@ function Report({ data, parts, message, brand }) {
   // Um quadrinho por medida: valor atual em destaque e, logo abaixo, a variação desde a 1ª medida (etiqueta pequena).
   const short = (d) => fmtDate(d).replace(/\/(\d{2})(\d{2})$/, '/$2'); // 10/06/2026 → 10/06/26
   const since0 = (d) => `<s>desde ${short(d)}`; // <s> separa o número (negrito) do "desde" (discreto)
+  // Variação da gordura em kg e no percentual (escrito "+1,1%", a pedido; sem "p.p.").
   const fatDelta = fat.length >= 2 && [
     f1.kg != null && f0.kg != null && `${sign(f1.kg - f0.kg)} kg`,
-    f1.pct != null && f0.pct != null && `${sign(f1.pct - f0.pct)} p.p.`,
+    f1.pct != null && f0.pct != null && `${sign(f1.pct - f0.pct)}%`,
   ].filter(Boolean).join(' · ');
   const tiles = [
     w && { label: 'Peso', value: `${fmtNum(w.value)} kg`,
