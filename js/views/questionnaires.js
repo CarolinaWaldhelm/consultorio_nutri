@@ -131,7 +131,11 @@ function SendsTab({ data, reload, goModels, onSent = () => {} }) {
       const text = fillMessage(message, p.name, formLink(row.token, via));
       if (via === 'whatsapp') window.open(whatsappUrl(p.phone, text), '_blank');
       else await deliverNutrium({ name: p.name, kind: 'questionario', text });
-      try { await run(supabase.from('questionnaire_sends').update({ [channelColumn(via)]: new Date().toISOString() }).eq('id', row.id)); } catch (_) { /* fica só sem a marca */ }
+      const now = new Date().toISOString();
+      try {
+        await run(supabase.from('questionnaire_sends').update({ [channelColumn(via)]: now }).eq('id', row.id));
+        setSent((d) => ({ ...d, [p.id]: { ...d[p.id], [channelColumn(via)]: now } }));
+      } catch (err) { setError(err); }
       ok = true;
     }
     if (!ok) return;
@@ -207,7 +211,7 @@ function SendsTab({ data, reload, goModels, onSent = () => {} }) {
             ${plan.due.map(({ patient: p }) => html`
               <tr class=${sent[p.id] ? 'row-sent' : ''}>
                 <td><input type="checkbox" aria-label=${'Selecionar ' + p.name} disabled=${!!sent[p.id]} checked=${!!sent[p.id] || selected.has(p.id)} onChange=${() => toggle(p.id)} /></td>
-                <td><a href=${'#/paciente/' + p.id}>${p.name}</a><${CopyName} name=${p.name} patient=${p} /></td>
+                <td><a href=${'#/paciente/' + p.id}>${p.name}</a><${CopyName} name=${p.name} patient=${p} />${!whatsappNumber(p.phone) ? html` <span class="badge badge-warn" title="Sem telefone: dá para mandar pela Nutrium; salve o telefone na lista abaixo">sem telefone</span>` : ''}</td>
                 <td>${fmtDate(p.last_consult)} <span class="muted small">(${daysAgoLabel(p.last_consult).toLowerCase()})</span></td>
                 <td>${(() => {
                   // Só conta o que foi enviado depois da última consulta: a consulta zera a situação.
@@ -222,7 +226,9 @@ function SendsTab({ data, reload, goModels, onSent = () => {} }) {
                 })()}</td>
                 <td class="row-actions">
                   ${sent[p.id]
-                    ? html`<span class="badge badge-green">✓ Enviado${sent[p.id].via === 'copy' ? ' (copiado)' : ''}</span><button class="btn btn-sm btn-ghost" onClick=${() => undo(p)}>Desfazer</button>`
+                    ? html`<span class="badge badge-green">✓ Enviado</span>
+                      ${sent[p.id].nutrium_at ? html`<span class="chan" title="Mandado pela Nutrium">✉️</span>` : ''}${sent[p.id].whatsapp_at ? html`<span class="chan" title="Mandado pelo WhatsApp">📲</span>` : ''}
+                      <button class="btn btn-sm btn-ghost" onClick=${() => undo(p)}>Desfazer</button>`
                     : html`<button class="btn btn-sm" title="Copia a mensagem para colar no chat da Nutrium e já marca como enviado" onClick=${() => sendOne(p, 'copy')}>📋 Copiar</button>
                       <button class="btn btn-sm btn-ghost" title="Tira este paciente dos envios (dá para reativar na ficha)" onClick=${() => stopFor(p)}>Não enviar para este paciente</button>`}
                 </td>
@@ -283,8 +289,8 @@ function PhoneRequest({ items, onSaved, onStop, onCopy, sent = {} }) {
   return html`
     <section class="card phone-request">
       <h2 class="card-title">📞 Atualize os telefones para enviar <span class="muted small">(${items.length} deveriam receber hoje)</span></h2>
-      <p class="muted small">Estes pacientes já estão no prazo do questionário, mas não têm telefone. Use “📋 Copiar” para mandar pela Nutrium
-        (já conta como enviado) ou digite o WhatsApp com DDD e salve: o paciente entra na lista de envio acima, já marcado.
+      <p class="muted small">Estes pacientes já estão no prazo do questionário, mas não têm telefone. Eles também estão na lista de envio acima
+        (só pela Nutrium: o botão do WhatsApp fica desativado). Digite o WhatsApp com DDD e salve para poder mandar pelos dois.
         Se não quiser enviar para alguém, use “Não enviar para este paciente”.</p>
       <${ErrorBox} error=${error} />
       <table class="table">

@@ -135,7 +135,7 @@ export function ApptRemindersTab({ data, reload }) {
   }
 
   const current = queue && byKey.get(queue.ids[queue.pos]);
-  const total = groups.toSend.length + groups.sent.length + groups.noPhone.length + groups.unlinked.length;
+  const total = groups.toSend.length + groups.sent.length + groups.unlinked.length; // quem está sem telefone já está em toSend
 
   return html`
     <${ErrorBox} error=${error} />
@@ -193,7 +193,7 @@ export function ApptRemindersTab({ data, reload }) {
                 <td><input type="checkbox" aria-label=${'Selecionar ' + ev.patient.name} checked=${selected.has(ev.key)} onChange=${() => toggle(ev.key)} /></td>
                 <td><strong>${ev.time || '—'}</strong></td>
                 <td><a href=${'#/paciente/' + ev.patient.id}>${ev.patient.name}</a><${CopyName} name=${ev.patient.name} patient=${ev.patient} />${ev.meet ? html` <span class="badge" title=${ev.meet}>🎥 link</span>` : ''}</td>
-                <td class="muted small">${ev.patient.phone}</td>
+                <td class="muted small">${ev.patient.phone || html`<span class="badge badge-warn" title="Sem telefone: dá para mandar pela Nutrium; salve o telefone na lista abaixo">sem telefone</span>`}</td>
                 <td class="muted small">—</td>
                 <td class="row-actions"><button class="btn btn-sm" title="Copia a mensagem para colar no chat da Nutrium e já marca como enviado" onClick=${() => sendOne(ev, 'copy')}>📋 Copiar</button></td>
               </tr>`)}

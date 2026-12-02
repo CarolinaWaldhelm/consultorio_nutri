@@ -114,7 +114,8 @@ export function planSends({ patients, sends, soonIds, frequency = DEFAULT_FREQUE
       continue;
     }
     if (soonIds.has(p.id)) { soon.push({ patient: p }); continue; }
-    if (!whatsappNumber(p.phone)) { noPhone.push({ patient: p }); continue; }
+    // Sem telefone: entra também nos envios (dá para mandar pela Nutrium) e continua na lista para salvar o telefone.
+    if (!whatsappNumber(p.phone)) noPhone.push({ patient: p });
     // 2ª tentativa: o questionário anterior (desde a consulta) não foi respondido. Se este também não for, para de receber.
     due.push({ patient: p, anchor, fromSend: !!lastSend, previousOpen: open || null, secondTry: !!lastSend && !lastSend.answered_at, previousSend: lastSend || null });
   }
@@ -265,8 +266,11 @@ export function apptReminderList({ events, sent }) {
     const item = { ...ev, key };
     if (!ev.patient) out.unlinked.push(item);
     else if (sentKeys.has(key)) out.sent.push({ ...item, sentRow: sentKeys.get(key) });
-    else if (!whatsappNumber(ev.patient.phone)) out.noPhone.push(item);
-    else out.toSend.push(item);
+    else {
+      // Sem telefone: entra também na lista de envio (pela Nutrium) e continua na lista para salvar o telefone.
+      if (!whatsappNumber(ev.patient.phone)) out.noPhone.push(item);
+      out.toSend.push(item);
+    }
   }
   const byTime = (a, b) => (a.time || '').localeCompare(b.time || '');
   for (const k of Object.keys(out)) out[k].sort(byTime);

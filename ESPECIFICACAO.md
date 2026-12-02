@@ -920,3 +920,8 @@ no `extensao-nutrium/README.md`):
   e **📲 Abrir WhatsApp** podem ser feitos os dois para o mesmo paciente (mesma mensagem e mesmo link; o 2º só anota o
   canal no mesmo envio). O botão feito fica com ✓; a fila **só passa para o próximo quando os dois foram feitos** (ou
   quando o paciente não tem WhatsApp). Para mandar só por um, **"Próximo →"** (antes de fazer qualquer um, "Pular").
+- **Sem telefone na lista de envio** (02/12/2026): em questionários e lembretes de consulta, quem não tem telefone entra
+  também na lista principal de envio (e na fila "Enviar para os selecionados") com a etiqueta "sem telefone" e o
+  **📲 WhatsApp desativado** (só 📋 Nutrium); continua também na lista de baixo para salvar o telefone.
+- Em "Envios de hoje" o enviado mostra **✓ Enviado ✉️ 📲** conforme os canais feitos (antes ficava "✓ Enviado
+  (copiado)" mesmo depois do WhatsApp).
