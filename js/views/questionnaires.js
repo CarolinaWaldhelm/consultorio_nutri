@@ -118,11 +118,28 @@ function SendsTab({ data, reload, goModels, onSent = () => {} }) {
     const ids = plan.due.map((d) => d.patient.id).filter((id) => selected.has(id) && !sent[id]);
     if (ids.length) setQueue({ ids, pos: 0 });
   }
+  // Fila: 📋 Nutrium e 📲 WhatsApp podem ir os dois para o mesmo paciente (mesmo link). Só passa para o próximo
+  // quando os dois foram feitos (ou quando não tem WhatsApp), ou pelo "Próximo →".
+  const queueNext = () => setQueue((q) => (q.pos + 1 >= q.ids.length ? null : { ...q, pos: q.pos + 1, done: {} }));
   async function queueSend(via = 'whatsapp') {
     const p = byId.get(queue.ids[queue.pos]);
-    if (await sendOne(p, via)) setQueue((q) => (q.pos + 1 >= q.ids.length ? null : { ...q, pos: q.pos + 1 }));
+    const row = sent[p.id];
+    let ok;
+    if (!row) ok = await sendOne(p, via);
+    else {
+      // Já mandado pelo outro canal: mesma mensagem e mesmo link, só anota este canal.
+      const text = fillMessage(message, p.name, formLink(row.token, via));
+      if (via === 'whatsapp') window.open(whatsappUrl(p.phone, text), '_blank');
+      else await deliverNutrium({ name: p.name, kind: 'questionario', text });
+      try { await run(supabase.from('questionnaire_sends').update({ [channelColumn(via)]: new Date().toISOString() }).eq('id', row.id)); } catch (_) { /* fica só sem a marca */ }
+      ok = true;
+    }
+    if (!ok) return;
+    const done = { ...(queue.done || {}), [via]: true };
+    const both = done.copy && (done.whatsapp || !whatsappNumber(p.phone));
+    if (both) queueNext(); else setQueue((q) => ({ ...q, done }));
   }
-  const queueSkip = () => setQueue((q) => (q.pos + 1 >= q.ids.length ? null : { ...q, pos: q.pos + 1 }));
+  const queueSkip = queueNext;
 
   async function stopFor(p) {
     if (!confirm(`Não enviar mais questionários para ${p.name}? Dá para reativar na ficha do paciente (seção Questionários).`)) return;
@@ -159,11 +176,13 @@ function SendsTab({ data, reload, goModels, onSent = () => {} }) {
       <section class="card send-queue">
         <div class="muted small">Enviando ${queue.pos + 1} de ${queue.ids.length}</div>
         <h2>${current.name}</h2>
-        <p class="muted small">📲 abre o WhatsApp com a mensagem pronta. 📋 copia a mensagem para você colar no chat da Nutrium. Nos dois, o envio já fica anotado; depois volte aqui para o próximo.</p>
+        <p class="muted small">📋 copia a mensagem para colar no chat da Nutrium · 📲 abre o WhatsApp com a mesma mensagem e o mesmo link. Dá para fazer os dois: passa para o próximo quando os dois estiverem feitos, ou use “Próximo →” para mandar só por um.</p>
         <div class="row-actions" style="justify-content:flex-start">
-          <button class="btn btn-primary" onClick=${() => queueSend('copy')}>📋 Copiar para a Nutrium</button>
-          <button class="btn btn-primary" disabled=${!whatsappNumber(current.phone)} onClick=${() => queueSend('whatsapp')}>📲 Abrir WhatsApp de ${current.name.split(' ')[0]}</button>
-          <button class="btn btn-ghost" onClick=${queueSkip}>Pular</button>
+          <button class=${'btn ' + (queue.done?.copy ? 'btn-done' : 'btn-primary')} onClick=${() => queueSend('copy')}>${queue.done?.copy ? '✓ Copiado para a Nutrium' : '📋 Copiar para a Nutrium'}</button>
+          <button class=${'btn ' + (queue.done?.whatsapp ? 'btn-done' : 'btn-primary')} disabled=${!whatsappNumber(current.phone)} onClick=${() => queueSend('whatsapp')}>${queue.done?.whatsapp ? '✓ WhatsApp aberto' : `📲 Abrir WhatsApp de ${current.name.split(' ')[0]}`}</button>
+          ${queue.done?.copy || queue.done?.whatsapp
+            ? html`<button class="btn" onClick=${queueNext}>Próximo →</button>`
+            : html`<button class="btn btn-ghost" onClick=${queueSkip}>Pular</button>`}
           <button class="btn btn-ghost" onClick=${() => setQueue(null)}>Parar</button>
         </div>
       </section>`}

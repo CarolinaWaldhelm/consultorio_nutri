@@ -67,7 +67,8 @@ export function ApptRemindersTab({ data, reload }) {
   }, [groups]);
 
   if (!day || !groups) return html`<${Loading} text="Lendo as consultas…" />`;
-  const byKey = new Map(groups.toSend.map((e) => [e.key, e]));
+  // Inclui os já enviados: na fila, o paciente continua na tela para mandar também pelo outro canal.
+  const byKey = new Map([...groups.sent, ...groups.toSend].map((e) => [e.key, e]));
   const selCount = groups.toSend.filter((e) => selected.has(e.key)).length;
   const allOn = groups.toSend.length > 0 && selCount === groups.toSend.length;
   const toggle = (k) => setSelected((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
@@ -106,11 +107,21 @@ export function ApptRemindersTab({ data, reload }) {
     }
     try { await run(supabase.from('appointment_reminders').update({ [channelColumn(via)]: new Date().toISOString() }).eq('id', ev.sentRow.id)); load(); } catch (_) { /* banco ainda sem as colunas */ }
   }
+  // Fila: 📋 Nutrium e 📲 WhatsApp podem ir os dois para o mesmo paciente (mesmo link de confirmação). Só passa para
+  // o próximo quando os dois foram feitos (ou quando não tem WhatsApp), ou pelo "Próximo →".
+  const queueNext = () => setQueue((q) => (q.pos + 1 >= q.ids.length ? null : { ...q, pos: q.pos + 1, done: {} }));
   async function queueSend(via = 'whatsapp') {
     const ev = byKey.get(queue.ids[queue.pos]);
-    if (!ev || (await sendOne(ev, via))) setQueue((q) => (q.pos + 1 >= q.ids.length ? null : { ...q, pos: q.pos + 1 }));
+    if (!ev) return queueNext();
+    let ok = true;
+    if (ev.sentRow) await sendAgain(ev, via); // já mandado pelo outro canal: mesma mensagem, só anota este canal
+    else ok = await sendOne(ev, via);
+    if (!ok) return;
+    const done = { ...(queue.done || {}), [via]: true };
+    const both = done.copy && (done.whatsapp || !whatsappNumber(ev.patient.phone));
+    if (both) queueNext(); else setQueue((q) => ({ ...q, done }));
   }
-  const queueSkip = () => setQueue((q) => (q.pos + 1 >= q.ids.length ? null : { ...q, pos: q.pos + 1 }));
+  const queueSkip = queueNext;
   async function undo(row) {
     if (!confirm('Desmarcar este lembrete como enviado? Ele volta para a lista de envio.')) return;
     await run(supabase.from('appointment_reminders').delete().eq('id', row.id));
@@ -149,11 +160,13 @@ export function ApptRemindersTab({ data, reload }) {
         <div class="send-queue card">
           <div class="muted small">Enviando ${queue.pos + 1} de ${queue.ids.length}</div>
           <h2>${current.patient.name} <span class="muted small">· ${current.time || ''}</span></h2>
-          <p class="muted small">📋 copia a mensagem para colar no chat da Nutrium · 📲 abre o WhatsApp. Nos dois, já fica marcado como enviado.</p>
+          <p class="muted small">📋 copia a mensagem para colar no chat da Nutrium · 📲 abre o WhatsApp com a mesma mensagem e o mesmo link. Dá para fazer os dois: passa para o próximo quando os dois estiverem feitos, ou use “Próximo →” para mandar só por um.</p>
           <div class="row-actions" style="justify-content:flex-start">
-            <button class="btn btn-primary" onClick=${() => queueSend('copy')}>📋 Copiar para a Nutrium</button>
-            <button class="btn btn-primary" disabled=${!whatsappNumber(current.patient.phone)} onClick=${() => queueSend('whatsapp')}>📲 Abrir WhatsApp de ${current.patient.name.split(' ')[0]}</button>
-            <button class="btn btn-ghost" onClick=${queueSkip}>Pular</button>
+            <button class=${'btn ' + (queue.done?.copy ? 'btn-done' : 'btn-primary')} onClick=${() => queueSend('copy')}>${queue.done?.copy ? '✓ Copiado para a Nutrium' : '📋 Copiar para a Nutrium'}</button>
+            <button class=${'btn ' + (queue.done?.whatsapp ? 'btn-done' : 'btn-primary')} disabled=${!whatsappNumber(current.patient.phone)} onClick=${() => queueSend('whatsapp')}>${queue.done?.whatsapp ? '✓ WhatsApp aberto' : `📲 Abrir WhatsApp de ${current.patient.name.split(' ')[0]}`}</button>
+            ${queue.done?.copy || queue.done?.whatsapp
+              ? html`<button class="btn" onClick=${queueNext}>Próximo →</button>`
+              : html`<button class="btn btn-ghost" onClick=${queueSkip}>Pular</button>`}
             <button class="btn btn-ghost" onClick=${() => setQueue(null)}>Parar</button>
           </div>
         </div>`}

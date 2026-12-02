@@ -916,3 +916,7 @@ no `extensao-nutrium/README.md`):
 - **Links do paciente (questionário e confirmação de consulta) com internet instável** (01/12/2026): ao abrir, a página
   tenta falar com o banco até 4 vezes (espera 1 s, 2 s e 4 s) antes de mostrar "Não foi possível abrir"; essa tela
   sugere trocar entre Wi-Fi e dados móveis e tem o botão **"Tentar de novo"**.
+- **Fila "Enviar para os selecionados"** (questionários e lembretes de consulta, 02/12/2026): **📋 Copiar para a Nutrium**
+  e **📲 Abrir WhatsApp** podem ser feitos os dois para o mesmo paciente (mesma mensagem e mesmo link; o 2º só anota o
+  canal no mesmo envio). O botão feito fica com ✓; a fila **só passa para o próximo quando os dois foram feitos** (ou
+  quando o paciente não tem WhatsApp). Para mandar só por um, **"Próximo →"** (antes de fazer qualquer um, "Pular").

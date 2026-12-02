@@ -664,3 +664,5 @@ body.drawer-open .prec-item { font-size: .82rem; }
 .month-stats .ms-pick input { width: auto; max-width: 130px; padding: 2px 6px; font-size: .8rem; }
 .month-stats .ms-list { list-style: none; margin: 6px 0 0; padding: 0; font-size: .8rem; max-height: 260px; overflow-y: auto; }
 .month-stats .ms-list li { padding: 3px 0; border-top: 1px solid var(--line); }
+/* Fila de envio: canal já feito (📋 Nutrium / 📲 WhatsApp) */
+.btn.btn-done { background: var(--primary-soft); color: var(--primary-dark); border-color: var(--primary); }
