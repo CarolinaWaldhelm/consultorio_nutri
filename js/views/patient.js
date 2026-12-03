@@ -127,6 +127,7 @@ export function PatientPage({ id }) {
         onEdit=${() => setEditing(true)}
         onReport=${() => setReporting(true)}
         onParticular=${(v) => setData((d) => ({ ...d, patient: { ...d.patient, particular: v } }))}
+        onProfiles=${(upd) => setData((d) => ({ ...d, patient: { ...d.patient, ...upd } }))}
       />
       <${SummaryCard} data=${data} />
       <${BodyCard}
@@ -206,7 +207,7 @@ export function PatientPage({ id }) {
       />`}`;
 }
 
-function Header({ patient, lastConsult, nextAppt, hasConsultations, onStart, onPast, onOpenNotes, onEdit, copyDate, onCopyDay, onReport, onParticular }) {
+function Header({ patient, lastConsult, nextAppt, hasConsultations, onStart, onPast, onOpenNotes, onEdit, copyDate, onCopyDay, onReport, onParticular, onProfiles }) {
   const [copied, setCopied] = useState(false);
   const age = ageFrom(patient.birth_date);
   return html`
@@ -233,6 +234,7 @@ function Header({ patient, lastConsult, nextAppt, hasConsultations, onStart, onP
           </span>
           <${ParticularSwitch} patient=${patient} onChange=${onParticular} />
         </div>
+        <${NutriumProfiles} patient=${patient} onChange=${onProfiles} />
       </div>
       <div class="patient-actions">
         <button class="btn btn-primary" onClick=${onStart}>▶ Iniciar consulta de hoje</button>
@@ -323,7 +325,7 @@ function EditPatientModal({ patient, onClose, onSaved }) {
         sex: form.sex || null,
         phone: onlyDigits(form.phone) ? form.phone.trim() : null,
         email_primary: email,
-        emails: unique([email, ...(patient.emails || [])]),
+        emails: unique([email, ...(patient.emails || [])]).filter((e) => !(patient.nutrium_ignored || []).includes(e)),
         notes: form.notes || null,
       }).eq('id', patient.id).select('*'));
       onSaved(row);
@@ -479,4 +481,39 @@ function ParticularSwitch({ patient, onChange }) {
     <span>Particular</span>
     ${error && html`<span class="text-warn small"> ${error}</span>`}
   </label>`;
+}
+
+// Perfis da Nutrium ligados a esta ficha (cada perfil = um e-mail na planilha; sem e-mail, a Nutrium usa
+// "k<ID>@patients.nutrium.com", com o mesmo ID que aparece no perfil). "Não usar este perfil" tira o perfil de todas as
+// importações seguintes (cadastro, consultas e peso/altura); a próxima importação refaz os dados só com os perfis em uso.
+const profileLabel = (e) => { const m = /^k(\d+)@patients\.nutrium\.com$/i.exec(e); return m ? `ID ${m[1]} (sem e-mail)` : e; };
+function NutriumProfiles({ patient, onChange }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const ignored = patient.nutrium_ignored || [];
+  const linked = unique([patient.email_primary, ...(patient.emails || [])]).filter((e) => e && !ignored.includes(e));
+  if (!linked.length && !ignored.length) return null;
+  async function save(upd) {
+    setBusy(true); setError(null);
+    try { await run(supabase.from('patients').update(upd).eq('id', patient.id)); onChange(upd); }
+    catch (err) { setError(/nutrium_ignored/.test(err?.message || '') ? 'Falta atualizar o banco: rode o supabase/schema.sql de novo no SQL Editor do Supabase.' : (err?.message || String(err))); }
+    finally { setBusy(false); }
+  }
+  function drop(e) {
+    if (linked.length <= 1) return;
+    if (!confirm(`Não usar o perfil ${profileLabel(e)} da Nutrium para ${patient.name}?\n\nNa próxima importação, as consultas e o peso/altura desse perfil saem desta ficha e ele não volta mais.`)) return;
+    const emails = (patient.emails || []).filter((x) => x !== e);
+    const primary = patient.email_primary === e ? linked.find((x) => x !== e) : patient.email_primary;
+    save({ emails, email_primary: primary, nutrium_ignored: unique([...ignored, e]) });
+  }
+  const undo = (e) => save({ emails: unique([...(patient.emails || []), e]), nutrium_ignored: ignored.filter((x) => x !== e) });
+  return html`
+    <div class="nutrium-profiles muted small">
+      <strong>${linked.length > 1 ? 'Perfis da Nutrium nesta ficha:' : 'Perfil da Nutrium:'}</strong>
+      ${linked.map((e) => html`<span class="np-item">${profileLabel(e)}${e === patient.email_primary ? ' (principal)' : ''}
+        ${linked.length > 1 && html`<button class="btn btn-sm btn-ghost" disabled=${busy} title="Tira este perfil das próximas importações" onClick=${() => drop(e)}>Não usar este perfil</button>`}</span>`)}
+      ${ignored.length > 0 && html`<span class="np-item np-off">Fora das importações: ${ignored.map((e) => html`<span>${profileLabel(e)} <button class="btn btn-sm btn-ghost" disabled=${busy} onClick=${() => undo(e)}>voltar a usar</button></span>`)}</span>`}
+      ${linked.length > 1 && html`<div>Os dados (consultas, peso e altura) dos perfis acima são somados nesta ficha a cada importação.</div>`}
+      ${error && html`<div class="text-warn">${error}</div>`}
+    </div>`;
 }

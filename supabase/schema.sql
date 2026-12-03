@@ -39,6 +39,8 @@ alter table public.patients add column if not exists lost_at date;
 alter table public.patients add column if not exists nutrium_id text;
 -- Paciente particular (fora da Nutrium): etiqueta discreta onde o nome aparece e contagem própria no mês
 alter table public.patients add column if not exists particular boolean not null default false;
+-- Perfis (e-mails) da Nutrium que NÃO devem ser usados (paciente com 2 perfis: o errado fica fora das importações)
+alter table public.patients add column if not exists nutrium_ignored text[] not null default '{}';
 
 -- ---------- Consultas registradas no software (com anamnese) ----------
 create table if not exists public.consultations (

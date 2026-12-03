@@ -925,3 +925,9 @@ no `extensao-nutrium/README.md`):
   **📲 WhatsApp desativado** (só 📋 Nutrium); continua também na lista de baixo para salvar o telefone.
 - Em "Envios de hoje" o enviado mostra **✓ Enviado ✉️ 📲** conforme os canais feitos (antes ficava "✓ Enviado
   (copiado)" mesmo depois do WhatsApp).
+- **Paciente com 2 perfis na Nutrium** (03/12/2026): a importação junta numa ficha todos os perfis ligados a ela (pelos
+  e-mails guardados em `patients.emails` e por nome + nascimento) e soma consultas e peso/altura de todos. Na ficha, a
+  linha **"Perfis da Nutrium"** mostra cada perfil (e-mail; sem e-mail, "ID <número> (sem e-mail)", o mesmo ID do perfil
+  na Nutrium) e o principal, com **"Não usar este perfil"**: o e-mail sai da ficha e vai para `patients.nutrium_ignored`,
+  e o perfil fica fora de todas as importações seguintes (cadastro, consultas e medições; como a importação refaz os
+  dados da Nutrium, a próxima já sai só com os perfis em uso). "voltar a usar" desfaz.

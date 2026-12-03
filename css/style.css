@@ -666,3 +666,7 @@ body.drawer-open .prec-item { font-size: .82rem; }
 .month-stats .ms-list li { padding: 3px 0; border-top: 1px solid var(--line); }
 /* Fila de envio: canal já feito (📋 Nutrium / 📲 WhatsApp) */
 .btn.btn-done { background: var(--primary-soft); color: var(--primary-dark); border-color: var(--primary); }
+/* Ficha: perfis da Nutrium ligados ao paciente */
+.nutrium-profiles { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.nutrium-profiles .np-item { display: inline-flex; align-items: center; gap: 4px; }
+.nutrium-profiles .np-off { opacity: .8; }

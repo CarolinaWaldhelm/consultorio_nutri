@@ -121,6 +121,12 @@ const nameBirthKey = (name, birth) => (birth ? `${norm(name)}|${birth}` : null);
  * e não tem consulta marcada (uma consulta futura conta como atividade). Sem consultas, vale a data de registro.
  */
 export function buildPlan(parsed, existing, today) {
+  // Perfis marcados na ficha como "Não usar este perfil": ficam fora de tudo (cadastro, consultas e medições).
+  const ignored = new Set(existing.flatMap((ex) => (ex.nutrium_ignored || []).map((e) => String(e).toLowerCase())));
+  if (ignored.size) {
+    const keep = (x) => !x.email || !ignored.has(x.email);
+    parsed = { ...parsed, profiles: parsed.profiles.filter(keep), appointments: parsed.appointments.filter(keep), measurements: parsed.measurements.filter(keep) };
+  }
   // 1. Uma pessoa por e-mail.
   const byEmail = new Map();
   parsed.profiles.forEach((p, i) => {
@@ -210,7 +216,7 @@ export function mergeIntoExisting(ex, p) {
     sex: ex.sex || p.sex,
     phone: ex.phone || p.phone,
     email_primary: p.emails[0] || ex.email_primary,
-    emails: unique([...p.emails, ...(ex.emails || []), ex.email_primary]),
+    emails: unique([...p.emails, ...(ex.emails || []), ex.email_primary]).filter((e) => !(ex.nutrium_ignored || []).includes(e)),
     nutrium_registered_at: p.registered_at || ex.nutrium_registered_at,
     tags: p.tags ?? ex.tags,
   };
