@@ -206,6 +206,7 @@ Em todos os casos, aparece uma tela de revisão com os valores antes de salvar.
 - Circunferências (cm): busto, cintura, quadril, abdômen, braço, coxa.
 - **Quadrinhos da ficha** (a pedido, iguais aos do PDF): só **Peso**, **IMC** e, se houver, **Gordura** (% · kg, com a variação em kg e %) e **Massa muscular** (com a variação). Altura, cintura, busto e as demais medidas aparecem só nos gráficos.
 - **Editar medidas anteriores:** no "Histórico de medições" da ficha, cada registro tem **✏️ Editar**, que abre a mesma tabela já preenchida (para completar, ex.: incluir o busto, ou corrigir). Registro feito no software: o antigo é trocado inteiro (campo apagado some; data trocada não deixa cópia). Registro vindo da Nutrium: o original fica guardado e o novo, da consulta, passa a valer.
+- **% Massa magra** e **% Massa muscular** (03/12/2026, para laudos que vêm em percentual): campos próprios, nunca comparados com os kg. No texto colado, "massa magra 45%" / "massa muscular 38%" vão para os percentuais. Nos quadrinhos, a massa muscular usa kg (esquelética, senão massa magra) e, sem kg, o percentual (variação em %).
 - Bioimpedância: % gordura, massa gorda (kg), massa magra (kg), massa muscular esquelética (kg),
   água corporal (%), gordura visceral (nível), TMB do aparelho (kcal).
 - O que vier fora da lista é guardado como observação, sem gráfico.

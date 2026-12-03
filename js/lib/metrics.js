@@ -14,6 +14,8 @@ export const METRICS = [
   { key: 'massa_gorda', label: 'Massa gorda', unit: 'kg', group: 'Bioimpedância', aliases: ['massa de gordura', 'massa gorda', 'body fat mass'] },
   { key: 'massa_magra', label: 'Massa magra', unit: 'kg', group: 'Bioimpedância', aliases: ['massa livre de gordura', 'massa magra', 'fat free mass', 'lean mass', 'mlg'] },
   { key: 'massa_muscular', label: 'Massa muscular esquelética', unit: 'kg', group: 'Bioimpedância', aliases: ['massa muscular esqueletica', 'musculo esqueletico', 'skeletal muscle mass', 'massa muscular', 'mme', 'smm'] },
+  { key: 'massa_magra_pct', label: '% Massa magra', unit: '%', group: 'Bioimpedância', aliases: ['percentual de massa magra', 'porcentagem de massa magra', '% de massa magra', '% massa magra', 'massa magra %', 'percentual de massa livre de gordura'] },
+  { key: 'massa_muscular_pct', label: '% Massa muscular', unit: '%', group: 'Bioimpedância', aliases: ['percentual de massa muscular', 'porcentagem de massa muscular', '% de massa muscular', '% massa muscular', 'massa muscular %', 'percentual de musculo esqueletico', '% musculo esqueletico'] },
   { key: 'agua_pct', label: 'Água corporal', unit: '%', group: 'Bioimpedância', aliases: ['agua corporal total', 'agua corporal', 'agua', 'tbw'] },
   { key: 'gordura_visceral', label: 'Gordura visceral', unit: 'nível', group: 'Bioimpedância', aliases: ['nivel de gordura visceral', 'gordura visceral', 'visceral'] },
   { key: 'tmb_aparelho', label: 'TMB do aparelho', unit: 'kcal', group: 'Bioimpedância', aliases: ['taxa metabolica basal', 'tmb do aparelho', 'tmb', 'bmr'] },
@@ -29,7 +31,8 @@ const ALIASES = METRICS.flatMap((m) => m.aliases.map((a) => ({ alias: norm(a), k
  * Aceita "peso 54,2", "Peso: 54.2 kg", "gordura 22%", "altura 1,62" (vira 162 cm), "Data: 12/11/2026".
  */
 export function parseMeasurementsText(text) {
-  let s = norm(text).replace(/\*/g, ' ');
+  // Normaliza linha por linha (mantém as quebras: o "%" do começo de uma linha não é a unidade da linha de cima).
+  let s = String(text ?? '').split(/\r?\n/).map(norm).join('\n').replace(/\*/g, ' ');
   const values = {};
   let date = null;
 
@@ -41,12 +44,17 @@ export function parseMeasurementsText(text) {
   }
 
   for (const { alias, key } of ALIASES) {
-    const re = new RegExp(`(^|[^a-z%])${escape(alias)}(?![a-z])[^0-9\\n]{0,25}?(\\d+(?:[.,]\\d+)?)\\s*(kg|cm|%|kcal|m|l)?`, 'g');
+    // Nome que começa com "%" ("% massa magra") não pode pegar o "%" do número anterior ("45% massa magra…").
+    const pre = alias.startsWith('%') ? '(^|[^a-z%0-9])' : '(^|[^a-z%])';
+    const re = new RegExp(`${pre}${escape(alias)}(?![a-z])[^0-9\\n]{0,25}?(\\d+(?:[.,]\\d+)?)[ \\t]*(kg|cm|%|kcal|m|l)?`, 'g');
     s = s.replace(re, (whole, pre, num, unit) => {
       let k = key;
       let v = Number(num.replace(',', '.'));
       // "gordura 12 kg" é massa gorda; "gordura 22%" é percentual.
       if (k === 'gordura_pct' && unit === 'kg') k = 'massa_gorda';
+      // "massa magra 45%" / "massa muscular 38%" são os percentuais (campos próprios, nunca comparados com os kg).
+      if (k === 'massa_magra' && unit === '%') k = 'massa_magra_pct';
+      if (k === 'massa_muscular' && unit === '%') k = 'massa_muscular_pct';
       if (k === 'agua_pct' && (unit === 'l' || unit === 'kg')) return whole; // água em litros: fica como sobra
       if (k === 'altura' && v < 3) v = Math.round(v * 100);
       if (values[k] == null && Number.isFinite(v)) values[k] = v;

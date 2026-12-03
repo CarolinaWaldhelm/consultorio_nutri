@@ -66,7 +66,7 @@ function Report({ data, parts, message, brand }) {
   const peso = seriesOf(measurements, 'peso');
   // Composição: % de gordura e kg de gordura (um calcula o outro com o peso do mesmo dia) e massa muscular
   // (a esquelética da bioimpedância; sem ela, a massa magra).
-  const { fat, mm, mmLabel } = composition(measurements);
+  const { fat, mm, mmLabel, mmUnit } = composition(measurements);
   const f0 = fat[0], f1 = fat[fat.length - 1];
   // Um quadrinho por medida: valor atual em destaque e, logo abaixo, a variação desde a 1ª medida (etiqueta pequena).
   const short = (d) => fmtDate(d).replace(/\/(\d{2})(\d{2})$/, '/$2'); // 10/06/2026 → 10/06/26
@@ -80,8 +80,8 @@ function Report({ data, parts, message, brand }) {
     f1 && { label: 'Gordura', value: f1.pct != null ? `${fmtNum(f1.pct, 1)} %` : `${fmtNum(f1.kg, 1)} kg`,
       extra: f1.pct != null && f1.kg != null ? `${fmtNum(f1.kg, 1)} kg` : null,
       delta: fatDelta ? `${fatDelta} ${since0(f0.date)}` : null, sub: fatDelta ? null : short(f1.date) },
-    mm.length && { label: mmLabel, value: `${fmtNum(mm[mm.length - 1].value, 1)} kg`,
-      delta: mm.length >= 2 ? `${sign(mm[mm.length - 1].value - mm[0].value)} kg ${since0(mm[0].date)}` : null, sub: mm.length >= 2 ? null : short(mm[mm.length - 1].date) },
+    mm.length && { label: mmLabel, value: `${fmtNum(mm[mm.length - 1].value, 1)} ${mmUnit}`,
+      delta: mm.length >= 2 ? `${sign(mm[mm.length - 1].value - mm[0].value)}${mmUnit === '%' ? '%' : ' kg'} ${since0(mm[0].date)}` : null, sub: mm.length >= 2 ? null : short(mm[mm.length - 1].date) },
   ].filter(Boolean);
   const footer = [brand.report_name, brand.report_title, brand.report_crn && `CRN ${brand.report_crn}`, brand.report_instagram, brand.report_contact].filter(Boolean);
   const dots = html`<div class="rpt-dots" aria-hidden="true">${[C.terra, C.olive, C.blue, C.mustard, C.red, C.green].map((c) => html`<i style=${'background:' + c}></i>`)}</div>`;

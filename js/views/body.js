@@ -32,9 +32,12 @@ export function composition(measurements) {
     const pct = (fatPct.find((x) => x.date === d) || {}).value, kg = (fatKg.find((x) => x.date === d) || {}).value, wt = pesoOn(d);
     return { date: d, pct: pct ?? (kg != null && wt ? (kg / wt) * 100 : null), kg: kg ?? (pct != null && wt ? (pct * wt) / 100 : null) };
   }).filter((x) => x.pct != null || x.kg != null);
-  const mmKey = seriesOf(measurements, 'massa_muscular').length ? 'massa_muscular' : 'massa_magra';
+  // Massa muscular: a esquelética em kg; sem ela, massa magra em kg; sem kg, os percentuais (nunca misturados:
+  // a variação é sempre na mesma unidade).
+  const MM = [['massa_muscular', 'Massa muscular', 'kg'], ['massa_magra', 'Massa magra', 'kg'], ['massa_muscular_pct', 'Massa muscular', '%'], ['massa_magra_pct', 'Massa magra', '%']];
+  const [mmKey, mmLabel, mmUnit] = MM.find(([k]) => seriesOf(measurements, k).length) || MM[0];
   const mm = seriesOf(measurements, mmKey);
-  return { peso, fat, mm, mmLabel: mmKey === 'massa_muscular' ? 'Massa muscular' : 'Massa magra' };
+  return { peso, fat, mm, mmLabel, mmUnit };
 }
 const signed = (n, digits = 1) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmtNum(Math.abs(n), digits)}`;
 /** Texto da variação da gordura: "−4,4 kg · −3,5%". */
@@ -56,7 +59,7 @@ export function BodyCard({ measurements, age, onAdd, onEdit, onDeleted }) {
   );
   // Quadrinhos só com o principal (a pedido): peso, IMC e, se houver, gordura e massa muscular com a variação.
   // As outras medidas (altura, cintura, busto…) ficam nos gráficos.
-  const { fat, mm, mmLabel } = useMemo(() => composition(measurements), [measurements]);
+  const { fat, mm, mmLabel, mmUnit } = useMemo(() => composition(measurements), [measurements]);
   const f0 = fat[0], f1 = fat[fat.length - 1];
   const fatDelta = fatDeltaText(fat);
 
@@ -95,8 +98,8 @@ export function BodyCard({ measurements, age, onAdd, onEdit, onDeleted }) {
             <div class="stat-value">${f1.pct != null ? `${fmtNum(f1.pct, 1)} %` : `${fmtNum(f1.kg, 1)} kg`}${f1.pct != null && f1.kg != null ? html`<span class="muted small"> · ${fmtNum(f1.kg, 1)} kg</span>` : ''}</div>
             <div class="stat-sub">${fatDelta ? html`<strong>${fatDelta}</strong> desde ${fmtDate(f0.date)}` : fmtDate(f1.date)}</div></div>`}
           ${mm.length > 0 && html`<div class="stat"><div class="stat-label">${mmLabel}</div>
-            <div class="stat-value">${fmtNum(mm[mm.length - 1].value, 1)} kg</div>
-            <div class="stat-sub">${mm.length >= 2 ? html`<strong>${signed(mm[mm.length - 1].value - mm[0].value)} kg</strong> desde ${fmtDate(mm[0].date)}` : fmtDate(mm[mm.length - 1].date)}</div></div>`}
+            <div class="stat-value">${fmtNum(mm[mm.length - 1].value, 1)} ${mmUnit}</div>
+            <div class="stat-sub">${mm.length >= 2 ? html`<strong>${signed(mm[mm.length - 1].value - mm[0].value)}${mmUnit === '%' ? '%' : ' kg'}</strong> desde ${fmtDate(mm[0].date)}` : fmtDate(mm[mm.length - 1].date)}</div></div>`}
         </div>
 
         ${series.length === 0 && html`<p class="muted small" style="margin-top:12px">Os gráficos de evolução aparecem quando houver pelo menos 2 registros da mesma medida.</p>`}
