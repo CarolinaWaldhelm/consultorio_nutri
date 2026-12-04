@@ -222,6 +222,16 @@ create table if not exists public.patient_recommendations (
 );
 create index if not exists patient_recommendations_patient_idx on public.patient_recommendations (patient_id);
 
+-- ---------- Imagens coladas nos textos (combinados, recomendações) ----------
+-- A imagem fica aqui já reduzida (JPEG em data URL); o texto guarda só a marca [imagem:ID].
+create table if not exists public.text_images (
+  id          uuid primary key default gen_random_uuid(),
+  data        text not null,
+  width       int,
+  height      int,
+  created_at  timestamptz not null default now()
+);
+
 -- ---------- Rotinas (tarefas que se repetem todo dia ou todo mês) ----------
 create table if not exists public.routines (
   id            uuid primary key default gen_random_uuid(),
@@ -543,6 +553,7 @@ alter table public.appointment_attendance enable row level security;
 alter table public.calendar_snapshot enable row level security;
 alter table public.recommendations enable row level security;
 alter table public.patient_recommendations enable row level security;
+alter table public.text_images enable row level security;
 
 drop policy if exists "dona" on public.patients;
 drop policy if exists "dona" on public.consultations;
@@ -563,6 +574,7 @@ drop policy if exists "dona" on public.appointment_attendance;
 drop policy if exists "dona" on public.calendar_snapshot;
 drop policy if exists "dona" on public.recommendations;
 drop policy if exists "dona" on public.patient_recommendations;
+drop policy if exists "dona" on public.text_images;
 create policy "dona" on public.patients             for all to authenticated using (true) with check (true);
 create policy "dona" on public.consultations        for all to authenticated using (true) with check (true);
 create policy "dona" on public.nutrium_appointments for all to authenticated using (true) with check (true);
@@ -582,12 +594,13 @@ create policy "dona" on public.appointment_attendance for all to authenticated u
 create policy "dona" on public.calendar_snapshot    for all to authenticated using (true) with check (true);
 create policy "dona" on public.recommendations      for all to authenticated using (true) with check (true);
 create policy "dona" on public.patient_recommendations for all to authenticated using (true) with check (true);
+create policy "dona" on public.text_images         for all to authenticated using (true) with check (true);
 
 grant select, insert, update, delete on public.patients, public.consultations,
   public.nutrium_appointments, public.measurements, public.ai_notes,
   public.calculations, public.app_settings,
   public.questionnaires, public.questionnaire_sends, public.questionnaire_responses,
   public.lab_exams, public.lab_results, public.todos, public.routines, public.appointment_reminders,
-  public.appointment_attendance, public.calendar_snapshot, public.recommendations, public.patient_recommendations to authenticated;
+  public.appointment_attendance, public.calendar_snapshot, public.recommendations, public.patient_recommendations, public.text_images to authenticated;
 grant select on public.patient_overview to authenticated;
 grant usage on all sequences in schema public to authenticated;

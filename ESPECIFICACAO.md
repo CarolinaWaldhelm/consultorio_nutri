@@ -947,3 +947,10 @@ no `extensao-nutrium/README.md`):
   subtítulo 1, `### ` subtítulo 2. **PDF** e lista de Recomendações: formatado de verdade (títulos não ficam sozinhos no
   pé da folha). **WhatsApp** (`whatsappUrl`): títulos e negrito viram `*negrito*`, tópicos `•`. **Nutrium**
   (`deliverNutrium`) e "📋 Copiar" das Recomendações: texto simples, sem as marcas, tópicos `•`.
+- **Atalhos e imagens nos textos** (04/12/2026): a barrinha acompanha a rolagem (fica no alto da caixa enquanto se
+  escreve). Atalhos: **Ctrl+B** negrito · **Ctrl+Shift+8** tópicos · **Alt+1** título · **Alt+2** subtítulo 1 ·
+  **Alt+3** subtítulo 2. Nos **Combinados** e nas **Recomendações/Condutas** dá para **colar imagem (Ctrl+V)** ou
+  "🖼️ Imagem" (arquivo): reduzida no navegador (lado maior 1100 px, JPEG) e guardada na tabela `text_images`; o texto
+  guarda `[imagem:ID]` numa linha própria (miniaturas embaixo da caixa; apagar a linha tira a imagem). Aparece na lista
+  de Recomendações e no **PDF** (até ~6,5 cm de altura; carregada antes de montar as folhas). Nas mensagens de
+  WhatsApp/Nutrium as imagens ficam de fora (vão só como texto).

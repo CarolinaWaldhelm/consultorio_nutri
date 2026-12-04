@@ -698,3 +698,10 @@ body.drawer-open .prec-item { font-size: .82rem; }
 .rpt .rl-li { position: relative; padding-left: 1.1em; }
 .rpt .rl-li::before { content: '•'; position: absolute; left: .25em; color: var(--rv); }
 .rpt .rl strong { font-weight: 700; }
+/* Barrinha acompanha a rolagem enquanto se escreve num texto longo */
+.rich-bar { position: sticky; top: 0; z-index: 3; background: var(--card, #fff); padding: 4px 0; }
+.rt .rt-img { display: block; max-width: 100%; max-height: 420px; width: auto; height: auto; margin: 6px 0; border-radius: 6px; }
+.rpt .rl-img { padding: 4px 0; }
+.rpt .rl-img img { display: block; height: auto; border-radius: 6px; }
+.rich-thumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rich-thumbs .rt-img { height: 60px; width: auto; max-width: 120px; object-fit: cover; margin: 0; border: 1px solid var(--line); border-radius: 6px; display: block; }

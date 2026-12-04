@@ -1,7 +1,8 @@
 import { html, render, useEffect, useLayoutEffect, useRef, useState } from '../lib/preact.js';
 import { whatsappNumber } from '../lib/questionnaires.js';
 import { supabase, run } from '../lib/db.js';
-import { applyFormat } from '../lib/richtext.js';
+import { applyFormat, TextImage } from '../lib/richtext.js';
+import { saveTextImage, imageIds } from '../lib/textimages.js';
 
 /**
  * Janela (modal). É desenhada direto no fim da página (fora do lugar onde foi aberta), para ficar sempre por cima
@@ -67,9 +68,49 @@ export function Loading({ text = 'Carregando…' }) {
 
 /** Textarea que cresce conforme o conteúdo. */
 // rich: mostra a barrinha de formatação (negrito, tópicos, título, subtítulos) em cima da caixa de texto.
-const RICH_BUTTONS = [['bold', 'B', 'Negrito (**texto**)'], ['li', '• Tópicos', 'Tópicos (linhas que começam com "- ")'], ['h1', 'Título', 'Título (# )'], ['h2', 'Subtítulo 1', 'Subtítulo 1 (## )'], ['h3', 'Subtítulo 2', 'Subtítulo 2 (### )']];
-export function AutoText({ value, onInput, rows = 2, placeholder, rich = false }) {
+// Atalhos (no meio do texto, sem voltar à barrinha): Ctrl+B negrito · Ctrl+Shift+8 tópicos · Alt+1 título ·
+// Alt+2 subtítulo 1 · Alt+3 subtítulo 2. images: deixa colar (Ctrl+V) ou escolher imagem (só onde vai para o PDF).
+const RICH_BUTTONS = [['bold', 'B', 'Negrito (Ctrl+B)'], ['li', '• Tópicos', 'Tópicos (Ctrl+Shift+8)'], ['h1', 'Título', 'Título (Alt+1)'], ['h2', 'Subtítulo 1', 'Subtítulo 1 (Alt+2)'], ['h3', 'Subtítulo 2', 'Subtítulo 2 (Alt+3)']];
+function shortcutOf(e) {
+  const k = e.key, c = e.code;
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (k === 'b' || k === 'B')) return 'bold';
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && (c === 'Digit8' || k === '*' || k === '8')) return 'li';
+  if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) return { Digit1: 'h1', Digit2: 'h2', Digit3: 'h3', Numpad1: 'h1', Numpad2: 'h2', Numpad3: 'h3' }[c] || null;
+  return null;
+}
+export function AutoText({ value, onInput, rows = 2, placeholder, rich = false, images = false }) {
   const area = useRef(null);
+  const file = useRef(null);
+  const [imgBusy, setImgBusy] = useState(false);
+  // Coloca a imagem numa linha própria, no lugar do cursor.
+  async function addImage(f) {
+    const el = area.current;
+    if (!f || !el) return;
+    setImgBusy(true);
+    try {
+      const id = await saveTextImage(f);
+      const v = el.value, at = el.selectionStart ?? v.length;
+      const before = v.slice(0, at), after = v.slice(at);
+      const mark = `${before && !before.endsWith('\n') ? '\n' : ''}[imagem:${id}]${after.startsWith('\n') ? '' : '\n'}`;
+      onInput(before + mark + after);
+      requestAnimationFrame(() => { el.focus(); const pos = (before + mark).length; el.setSelectionRange(pos, pos); grow(el); });
+    } catch (err) { alert('Não consegui guardar a imagem: ' + (/text_images/.test(err?.message || '') ? 'falta rodar o supabase/schema.sql de novo no Supabase.' : err?.message || err)); }
+    finally { setImgBusy(false); }
+  }
+  function onPaste(e) {
+    if (!images) return;
+    const item = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith('image/'));
+    if (!item) return;
+    e.preventDefault();
+    addImage(item.getAsFile());
+  }
+  function onKeyDown(e) {
+    if (!rich) return;
+    const kind = shortcutOf(e);
+    if (!kind) return;
+    e.preventDefault();
+    format(kind);
+  }
   const grow = (el) => { if (el) { area.current = el; el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px'; } };
   function format(kind) {
     const el = area.current;
@@ -86,15 +127,21 @@ export function AutoText({ value, onInput, rows = 2, placeholder, rich = false }
       placeholder=${placeholder}
       ref=${grow}
       onInput=${(e) => { grow(e.target); onInput(e.target.value); }}
+      onKeyDown=${onKeyDown}
+      onPaste=${onPaste}
     ></textarea>`;
   if (!rich) return box;
   return html`
     <div class="rich-edit">
       <div class="rich-bar" role="toolbar" aria-label="Formatação">
         ${RICH_BUTTONS.map(([k, label, title]) => html`<button type="button" class=${'rich-btn rich-' + k} title=${title} onMouseDown=${(e) => e.preventDefault()} onClick=${() => format(k)}>${label}</button>`)}
-        <span class="muted small rich-hint">no PDF sai formatado; no WhatsApp, negrito e “•”</span>
+        ${images && html`<button type="button" class="rich-btn" title="Colar uma imagem (Ctrl+V) ou escolher um arquivo: aparece no PDF" disabled=${imgBusy} onMouseDown=${(e) => e.preventDefault()} onClick=${() => file.current?.click()}>${imgBusy ? 'guardando…' : '🖼️ Imagem'}</button>
+          <input type="file" accept="image/*" hidden ref=${file} onChange=${(e) => { addImage(e.target.files[0]); e.target.value = ''; }} />`}
+        <span class="muted small rich-hint">atalhos: Ctrl+B · Ctrl+Shift+8 · Alt+1/2/3${images ? ' · cole imagens com Ctrl+V' : ''}</span>
       </div>
       ${box}
+      ${images && imageIds(value).length > 0 && html`<div class="rich-thumbs">${imageIds(value).map((id) => html`<${TextImage} id=${id} />`)}
+        <span class="muted small">cada imagem aparece no texto como [imagem:…]; apague essa linha para tirar a imagem</span></div>`}
     </div>`;
 }
 

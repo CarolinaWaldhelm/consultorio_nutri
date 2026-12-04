@@ -155,7 +155,7 @@ function RecEditor({ rec, kind, categories, onClose, onSaved }) {
         <datalist id="rec-cats">${categories.map((c) => html`<option value=${c} />`)}</datalist>
       <//>
       <${Field} label=${K.bodyLabel}>
-        <${AutoText} rich rows=${10} value=${body} onInput=${setBody} placeholder=${K.bodyPh} />
+        <${AutoText} rich images rows=${10} value=${body} onInput=${setBody} placeholder=${K.bodyPh} />
       <//>
       <${ErrorBox} error=${error} />
       <div class="actions">

@@ -10,6 +10,7 @@ import { Modal } from './common.js';
 import { MARKER, markerOf, labGroup, labOrder, referenceFor, referenceStatus, ageAt } from '../lib/labs.js';
 import { MetricChart, WIDE as WIDE_CHART } from './charts.js';
 import { lineType, inline } from '../lib/richtext.js';
+import { loadTextImages, imageIds } from '../lib/textimages.js';
 import { seriesOf, fmtNum, composition, fatDeltaText } from './body.js';
 
 function bodySeries(measurements) {
@@ -53,7 +54,7 @@ function firstDate(data) {
 
 const sign = (n, digits = 1) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmtNum(Math.abs(n), digits)}`;
 
-function Report({ data, parts, message, brand }) {
+function Report({ data, parts, message, brand, images = new Map() }) {
   const { patient, measurements } = data;
   const age = ageFrom(patient.birth_date);
   const w = latestOf(measurements, 'peso');
@@ -99,6 +100,16 @@ function Report({ data, parts, message, brand }) {
   const blocks = [];
   const add = (key, el, opts = {}) => blocks.push({ key, el, ...opts });
   const h2 = (color, text) => html`<h2 class="rpt-h2"><i style=${'background:' + color}></i>${text}</h2>`;
+  // Linha do texto: imagem (tamanho já conhecido, para medir a folha antes de carregar) ou texto formatado.
+  const lineEl = (ln) => {
+    if (ln.type === 'img') {
+      const im = images.get(ln.id);
+      if (!im) return html`<div class="rl muted">(imagem)</div>`;
+      const ratio = im.width && im.height ? im.width / im.height : 4 / 3;
+      return html`<div class="rl rl-img"><img src=${im.data} alt="" style=${`width:min(100%, ${(65 * ratio).toFixed(1)}mm);aspect-ratio:${ratio}`} /></div>`;
+    }
+    return html`<div class=${'rl rl-' + ln.type}>${inline(ln.text)}</div>`;
+  };
   // Gráficos de 2 em 2 por linha; um gráfico com muitos registros (largo) fica sozinho na linha dele.
   const chartRows = (list, color, keyPrefix) => {
     const chart = (x) => html`<${MetricChart} key=${x.key} label=${x.label} unit=${x.unit || ''} points=${x.points} color=${color} />`;
@@ -142,7 +153,7 @@ function Report({ data, parts, message, brand }) {
       add('combo-' + k, null, {
         keepNext: ln.keep && !lastLn, cutPad: first && lastLn ? 0 : CUT, cont: !first && !ln.gap,
         render: (pageTop, pageEnd) => html`<div class=${'rpt-combo' + (first ? ' first' : ' cont') + (lastLn ? ' last' : '') + (ln.gap ? ' gap' : '')
-          + (!first && pageTop ? ' cut-top' : '') + (!lastLn && pageEnd ? ' cut-bottom' : '')}>${first && html`<div class="rpt-combo-date">Consulta de ${fmtDate(lastCombo.date)}</div>`}<div class=${'rl rl-' + ln.type}>${inline(ln.text)}</div></div>`,
+          + (!first && pageTop ? ' cut-top' : '') + (!lastLn && pageEnd ? ' cut-bottom' : '')}>${first && html`<div class="rpt-combo-date">Consulta de ${fmtDate(lastCombo.date)}</div>`}${lineEl(ln)}</div>`,
       });
     });
   }
@@ -159,7 +170,7 @@ function Report({ data, parts, message, brand }) {
       }
       add('rec-t-' + r.id, html`<div class="rpt-rec-title">${r.title}</div>`, { keepNext: true });
       const lines = textLines(r.body);
-      lines.forEach((ln, k) => add('rec-' + r.id + '-' + k, html`<div class=${'rpt-rec-body' + (ln.gap ? ' gap' : '') + (k === lines.length - 1 ? ' last' : '')}><div class=${'rl rl-' + ln.type}>${inline(ln.text)}</div></div>`,
+      lines.forEach((ln, k) => add('rec-' + r.id + '-' + k, html`<div class=${'rpt-rec-body' + (ln.gap ? ' gap' : '') + (k === lines.length - 1 ? ' last' : '')}>${lineEl(ln)}</div>`,
         { keepNext: ln.keep && k < lines.length - 1, cont: k > 0 && !ln.gap }));
     });
   }
@@ -310,9 +321,9 @@ function textLines(text) {
   for (const raw of String(text || '').trim().split('\n')) {
     const t = raw.trimEnd();
     if (!t.trim()) { gap = true; continue; }
-    const { type, text: plain } = lineType(t);
+    const { type, text: plain, id } = lineType(t);
     // Títulos/subtítulos (e linhas que terminam em ":") não ficam sozinhos no pé da folha.
-    out.push({ t, type, text: plain, gap: gap && out.length > 0, keep: type[0] === 'h' || /:\s*$/.test(t) });
+    out.push({ t, type, text: plain, id, gap: gap && out.length > 0, keep: type[0] === 'h' || /:\s*$/.test(t) });
     gap = false;
   }
   return out;
@@ -416,7 +427,13 @@ export function ReportModal({ data, onClose }) {
       </label>
       <div class="actions">
         <button class="btn" onClick=${onClose}>Cancelar</button>
-        <button class="btn btn-primary" disabled=${!brand} onClick=${() => { printReport({ data, parts, message: message.trim(), brand: brand || {} }); onClose(); }}>🖨️ Gerar PDF</button>
+        <button class="btn btn-primary" disabled=${!brand} onClick=${async () => {
+          // Imagens coladas nos combinados e nas recomendações: carregadas antes, para as folhas serem medidas certo.
+          const texts = [...(data.consultations || []).map((c) => c.anamnesis?.combinados || ''), ...(data.recs || []).map((r) => r.body || '')];
+          let images = new Map();
+          try { images = await loadTextImages(texts.flatMap(imageIds)); } catch (_) { /* sem as imagens */ }
+          printReport({ data, parts, message: message.trim(), brand: brand || {}, images }); onClose();
+        }}>🖨️ Gerar PDF</button>
       </div>
     <//>`;
 }
