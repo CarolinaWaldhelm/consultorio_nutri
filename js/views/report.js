@@ -8,7 +8,7 @@ import { bmi } from '../lib/energy.js';
 import { dateOf } from '../lib/questionnaires.js';
 import { Modal } from './common.js';
 import { MARKER, markerOf, labGroup, labOrder, referenceFor, referenceStatus, ageAt } from '../lib/labs.js';
-import { MetricChart } from './charts.js';
+import { MetricChart, WIDE as WIDE_CHART } from './charts.js';
 import { seriesOf, fmtNum, composition, fatDeltaText } from './body.js';
 
 function bodySeries(measurements) {
@@ -98,10 +98,12 @@ function Report({ data, parts, message, brand }) {
   const blocks = [];
   const add = (key, el, opts = {}) => blocks.push({ key, el, ...opts });
   const h2 = (color, text) => html`<h2 class="rpt-h2"><i style=${'background:' + color}></i>${text}</h2>`;
+  // Gráficos de 2 em 2 por linha; um gráfico com muitos registros (largo) fica sozinho na linha dele.
   const chartRows = (list, color, keyPrefix) => {
-    for (let i = 0; i < list.length; i += 2) {
-      add(keyPrefix + i, html`<div class="report-charts">${list.slice(i, i + 2).map((x) => html`<${MetricChart} key=${x.key} label=${x.label} unit=${x.unit || ''} points=${x.points} color=${color} />`)}</div>`);
-    }
+    const chart = (x) => html`<${MetricChart} key=${x.key} label=${x.label} unit=${x.unit || ''} points=${x.points} color=${color} />`;
+    const wide = list.filter((x) => x.points.length > WIDE_CHART), small = list.filter((x) => x.points.length <= WIDE_CHART);
+    wide.forEach((x, i) => add(keyPrefix + 'w' + i, html`<div class="report-charts">${chart(x)}</div>`));
+    for (let i = 0; i < small.length; i += 2) add(keyPrefix + i, html`<div class="report-charts">${small.slice(i, i + 2).map(chart)}</div>`);
   };
   add('head', html`
     <header class="rpt-head">

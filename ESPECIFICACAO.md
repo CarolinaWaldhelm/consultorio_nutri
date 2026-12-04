@@ -932,3 +932,6 @@ no `extensao-nutrium/README.md`):
   na Nutrium) e o principal, com **"Não usar este perfil"**: o e-mail sai da ficha e vai para `patients.nutrium_ignored`,
   e o perfil fica fora de todas as importações seguintes (cadastro, consultas e medições; como a importação refaz os
   dados da Nutrium, a próxima já sai só com os perfis em uso). "voltar a usar" desfaz.
+- **Gráficos com muitos registros** (04/12/2026): margem nas pontas (3% do período, mínimo 1 dia) para o primeiro e o
+  último ponto aparecerem inteiros; embaixo, sempre a data da primeira e da última medida (e algumas no meio). Com mais de
+  12 registros, o gráfico ocupa a **largura toda e fica mais baixo** (ficha e PDF); no PDF, os demais continuam em pares.

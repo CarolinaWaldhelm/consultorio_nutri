@@ -197,6 +197,9 @@ textarea { resize: vertical; min-height: 44px; }
 .chart-last { font-weight: 700; }
 .chart-delta { color: var(--muted); font-size: .8rem; }
 .chart-box { position: relative; height: 170px; }
+/* Muitos registros: o gráfico ocupa a linha inteira e fica mais baixo (os pontos se espalham na horizontal) */
+.chart-wide { grid-column: 1 / -1; }
+.chart-wide .chart-box { height: 140px; }
 .measure-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
 .measure-group-title { font-weight: 700; font-size: .85rem; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .03em; }
 .measure-row { display: grid; grid-template-columns: 1fr 80px 40px; align-items: center; gap: 6px; padding: 3px 0; }

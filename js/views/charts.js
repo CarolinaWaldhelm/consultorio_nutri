@@ -19,6 +19,8 @@ const GRID = '#eef1ee';
 // Com muitos registros (ex.: paciente que se pesa todo dia), o gráfico mostra os pontos bem clarinhos e, por cima,
 // uma linha suave com a média de 7 dias — fica fluido sem esconder nenhum registro.
 const MANY = 15;
+// A partir de tantos registros, o gráfico ocupa a largura toda e fica mais baixo (mais "achatado").
+export const WIDE = 12;
 const DAY = 86400000;
 /** Média móvel de 7 dias (3 dias antes e 3 depois de cada data). */
 function movingAverage(data) {
@@ -48,8 +50,12 @@ export function MetricChart({ label, unit, points, color = SERIES }) {
       chart.current?.destroy();
       const data = points.map((p) => ({ x: toTs(p.date), y: p.value, source: p.source }));
       const xs = data.map((d) => d.x);
-      const pad = xs.length > 1 ? 0 : 15 * 86400000;
+      // Margem nas pontas (3% do período, pelo menos 1 dia): o primeiro e o último ponto aparecem inteiros.
+      const span = Math.max(...xs) - Math.min(...xs);
+      const pad = xs.length > 1 ? Math.max(DAY, span * 0.03) : 15 * DAY;
+      const x0 = Math.min(...xs), x1 = Math.max(...xs);
       const many = data.length > MANY;
+      const wide = data.length > WIDE;
       const avg = many ? movingAverage(data) : null;
       const raw = many
         ? [{ data, label: 'registro', borderColor: fade(color, 0.22), backgroundColor: fade(color, 0.35), borderWidth: 1, pointRadius: 1.6,
@@ -94,6 +100,7 @@ export function MetricChart({ label, unit, points, color = SERIES }) {
           maintainAspectRatio: false,
           animation: false,
           interaction: { mode: 'nearest', axis: 'x', intersect: false },
+          layout: { padding: { left: 4, right: 14 } },
           plugins: {
             legend: { display: false },
             tooltip: {
@@ -113,7 +120,16 @@ export function MetricChart({ label, unit, points, color = SERIES }) {
               max: Math.max(...xs) + pad,
               grid: { display: false },
               border: { color: GRID },
-              ticks: { color: INK, maxTicksLimit: 5, callback: (v) => fmtDate(fromTs(v)).slice(0, 5) + '/' + fromTs(v).slice(2, 4) },
+              // Datas embaixo: sempre a primeira e a última medida, e até 3 no meio (mais com o gráfico largo).
+              afterBuildTicks: (axis) => {
+                if (xs.length < 2) { axis.ticks = [{ value: x0 }]; return; }
+                const mid = wide ? 5 : 2;
+                const t = [x0];
+                for (let i = 1; i <= mid; i++) t.push(Math.round((x0 + ((x1 - x0) * i) / (mid + 1)) / DAY) * DAY);
+                t.push(x1);
+                axis.ticks = [...new Set(t)].map((value) => ({ value }));
+              },
+              ticks: { color: INK, autoSkip: false, maxRotation: 0, callback: (v) => fmtDate(fromTs(v)).slice(0, 5) + '/' + fromTs(v).slice(2, 4) },
             },
             y: {
               grace: '10%',
@@ -132,7 +148,7 @@ export function MetricChart({ label, unit, points, color = SERIES }) {
   const first = points[0];
   const delta = points.length > 1 ? last.value - first.value : null;
   return html`
-    <figure class="chart-card">
+    <figure class=${'chart-card' + (points.length > WIDE ? ' chart-wide' : '')}>
       <figcaption>
         <span class="chart-title">${label}</span>
         <span class="chart-last">${fmt(last.value)} ${unit}</span>
