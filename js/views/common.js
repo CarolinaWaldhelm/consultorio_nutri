@@ -1,6 +1,7 @@
 import { html, render, useEffect, useLayoutEffect, useRef, useState } from '../lib/preact.js';
 import { whatsappNumber } from '../lib/questionnaires.js';
 import { supabase, run } from '../lib/db.js';
+import { applyFormat } from '../lib/richtext.js';
 
 /**
  * Janela (modal). É desenhada direto no fim da página (fora do lugar onde foi aberta), para ficar sempre por cima
@@ -65,9 +66,20 @@ export function Loading({ text = 'Carregando…' }) {
 }
 
 /** Textarea que cresce conforme o conteúdo. */
-export function AutoText({ value, onInput, rows = 2, placeholder }) {
-  const grow = (el) => { if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px'; } };
-  return html`
+// rich: mostra a barrinha de formatação (negrito, tópicos, título, subtítulos) em cima da caixa de texto.
+const RICH_BUTTONS = [['bold', 'B', 'Negrito (**texto**)'], ['li', '• Tópicos', 'Tópicos (linhas que começam com "- ")'], ['h1', 'Título', 'Título (# )'], ['h2', 'Subtítulo 1', 'Subtítulo 1 (## )'], ['h3', 'Subtítulo 2', 'Subtítulo 2 (### )']];
+export function AutoText({ value, onInput, rows = 2, placeholder, rich = false }) {
+  const area = useRef(null);
+  const grow = (el) => { if (el) { area.current = el; el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px'; } };
+  function format(kind) {
+    const el = area.current;
+    if (!el) return;
+    const r = applyFormat(el.value, el.selectionStart, el.selectionEnd, kind);
+    onInput(r.value);
+    // Depois de atualizar, volta o cursor/seleção para o trecho formatado.
+    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(r.start, r.end); grow(el); });
+  }
+  const box = html`
     <textarea
       rows=${rows}
       value=${value || ''}
@@ -75,6 +87,15 @@ export function AutoText({ value, onInput, rows = 2, placeholder }) {
       ref=${grow}
       onInput=${(e) => { grow(e.target); onInput(e.target.value); }}
     ></textarea>`;
+  if (!rich) return box;
+  return html`
+    <div class="rich-edit">
+      <div class="rich-bar" role="toolbar" aria-label="Formatação">
+        ${RICH_BUTTONS.map(([k, label, title]) => html`<button type="button" class=${'rich-btn rich-' + k} title=${title} onMouseDown=${(e) => e.preventDefault()} onClick=${() => format(k)}>${label}</button>`)}
+        <span class="muted small rich-hint">no PDF sai formatado; no WhatsApp, negrito e “•”</span>
+      </div>
+      ${box}
+    </div>`;
 }
 
 export function go(path) {

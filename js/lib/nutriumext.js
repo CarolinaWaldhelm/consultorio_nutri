@@ -3,6 +3,7 @@
 // "Enviar mensagem", escolher o paciente e preencher assunto e mensagem. Quem clica em enviar é sempre a nutricionista.
 import { supabase, run } from './db.js';
 import { copyOrShow } from './prompts.js';
+import { toPlain } from './richtext.js';
 
 /** Assuntos padrão de cada tipo de mensagem (editáveis em Configurações, chave nutrium_subjects). */
 export const DEFAULT_SUBJECTS = {
@@ -42,6 +43,7 @@ export const hasNutriumExt = () => !!document.documentElement.dataset.cnNutriumE
  * kind: tipo da mensagem (escolhe o assunto). Devolve true se a extensão recebeu o pedido.
  */
 export async function deliverNutrium({ name, kind, text }) {
+  text = toPlain(text); // chat da Nutrium é texto simples: sem as marcas de formatação, tópicos com "•"
   await copyOrShow(text);
   if (!hasNutriumExt()) return false;
   const subj = await loadSubjects();

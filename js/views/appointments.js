@@ -171,7 +171,7 @@ function MessageTab({ data, reload }) {
       ${!hasConfirm && html`
         <div class="alert">Sem <strong>[Link de confirmação]</strong>, o paciente não recebe o link para confirmar e as estatísticas ficam sem dados.
           <button class="link-btn" onClick=${() => setAppt(appt.trimEnd() + '\n\nPode confirmar sua presença por aqui?\n👉 [Link de confirmação]')}>Incluir o link no final</button></div>`}
-      <${AutoText} rows=${8} value=${appt} onInput=${setAppt} />
+      <${AutoText} rich rows=${8} value=${appt} onInput=${setAppt} />
       <h3 class="calc-step">Como fica</h3>
       <div class="quote">${fillApptMessage(appt, { name: 'Maria Silva', date: tomorrow, time: '14:30', link: 'https://meet.google.com/abc-defg-hij', confirm: 'https://…/c.html?t=…' })}</div>
       <${ErrorBox} error=${error} />
@@ -185,7 +185,7 @@ function MessageTab({ data, reload }) {
       <h2 class="card-title">Mensagem de retorno — até ${RECENT_RETURN_DAYS} dias da última consulta</h2>
       <p class="muted small">Usada na lista “Sem consulta remarcada” para quem teve a última consulta há ${RECENT_RETURN_DAYS} dias ou menos
         (ainda dentro do prazo de retorno). Use <strong>[Nome]</strong> e <strong>[Dias]</strong>.</p>
-      <${AutoText} rows=${6} value=${recent} onInput=${setRecent} />
+      <${AutoText} rich rows=${6} value=${recent} onInput=${setRecent} />
       <h3 class="calc-step">Como fica</h3>
       <div class="quote">${fillReturnMessage(recent, 'Maria Silva', 35)}</div>
       <div class="actions" style="justify-content:flex-start">
@@ -198,7 +198,7 @@ function MessageTab({ data, reload }) {
       <h2 class="card-title">Mensagem de retorno — mais de ${RECENT_RETURN_DAYS} dias da última consulta</h2>
       <p class="muted small">Usada na lista “Sem consulta remarcada” para quem teve a última consulta há mais de ${RECENT_RETURN_DAYS} dias.
         Use <strong>[Nome]</strong> para o primeiro nome e <strong>[Dias]</strong> para os dias desde a última consulta.</p>
-      <${AutoText} rows=${7} value=${ret} onInput=${setRet} />
+      <${AutoText} rich rows=${7} value=${ret} onInput=${setRet} />
       <h3 class="calc-step">Como fica</h3>
       <div class="quote">${fillReturnMessage(ret, 'Maria Silva', 63)}</div>
       <div class="actions" style="justify-content:flex-start">
@@ -211,7 +211,7 @@ function MessageTab({ data, reload }) {
       <h2 class="card-title">Mensagem para quem cancelou</h2>
       <p class="muted small">Usada no botão “📋 Mensagem para remarcar” das consultas canceladas, em “Consultas de hoje”. Use <strong>[Nome]</strong> para o primeiro nome e
         <strong>[Data]</strong> para quando era a consulta: vira sozinho “de hoje”, “de amanhã”, “de ontem” ou “do dia 25/11”.</p>
-      <${AutoText} rows=${6} value=${reb} onInput=${setReb} />
+      <${AutoText} rich rows=${6} value=${reb} onInput=${setReb} />
       <h3 class="calc-step">Como fica</h3>
       <div class="quote">${fillRebookMessage(reb, 'Maria Silva', todayISO())}</div>
       <div class="actions" style="justify-content:flex-start">
@@ -224,7 +224,7 @@ function MessageTab({ data, reload }) {
       <h2 class="card-title">Mensagem para quem faltou</h2>
       <p class="muted small">Aparece (📋 e 📲) quando você marca <strong>Faltou</strong> em “Consultas de hoje”. Use <strong>[Nome]</strong> e
         <strong>[Minutos]</strong>: vira sozinho ${WAIT_FIRST_MIN} na primeira consulta e ${WAIT_RETURN_MIN} no retorno.</p>
-      <${AutoText} rows=${6} value=${noshow} onInput=${setNoshow} />
+      <${AutoText} rich rows=${6} value=${noshow} onInput=${setNoshow} />
       <h3 class="calc-step">Como fica (primeira consulta)</h3>
       <div class="quote">${fillNoShowMessage(noshow, 'Maria Silva', true)}</div>
       <h3 class="calc-step">Como fica (retorno)</h3>

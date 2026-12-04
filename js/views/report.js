@@ -9,6 +9,7 @@ import { dateOf } from '../lib/questionnaires.js';
 import { Modal } from './common.js';
 import { MARKER, markerOf, labGroup, labOrder, referenceFor, referenceStatus, ageAt } from '../lib/labs.js';
 import { MetricChart, WIDE as WIDE_CHART } from './charts.js';
+import { lineType, inline } from '../lib/richtext.js';
 import { seriesOf, fmtNum, composition, fatDeltaText } from './body.js';
 
 function bodySeries(measurements) {
@@ -141,7 +142,7 @@ function Report({ data, parts, message, brand }) {
       add('combo-' + k, null, {
         keepNext: ln.keep && !lastLn, cutPad: first && lastLn ? 0 : CUT, cont: !first && !ln.gap,
         render: (pageTop, pageEnd) => html`<div class=${'rpt-combo' + (first ? ' first' : ' cont') + (lastLn ? ' last' : '') + (ln.gap ? ' gap' : '')
-          + (!first && pageTop ? ' cut-top' : '') + (!lastLn && pageEnd ? ' cut-bottom' : '')}>${first && html`<div class="rpt-combo-date">Consulta de ${fmtDate(lastCombo.date)}</div>`}${ln.t}</div>`,
+          + (!first && pageTop ? ' cut-top' : '') + (!lastLn && pageEnd ? ' cut-bottom' : '')}>${first && html`<div class="rpt-combo-date">Consulta de ${fmtDate(lastCombo.date)}</div>`}<div class=${'rl rl-' + ln.type}>${inline(ln.text)}</div></div>`,
       });
     });
   }
@@ -158,7 +159,7 @@ function Report({ data, parts, message, brand }) {
       }
       add('rec-t-' + r.id, html`<div class="rpt-rec-title">${r.title}</div>`, { keepNext: true });
       const lines = textLines(r.body);
-      lines.forEach((ln, k) => add('rec-' + r.id + '-' + k, html`<div class=${'rpt-rec-body' + (ln.gap ? ' gap' : '') + (k === lines.length - 1 ? ' last' : '')}>${ln.t}</div>`,
+      lines.forEach((ln, k) => add('rec-' + r.id + '-' + k, html`<div class=${'rpt-rec-body' + (ln.gap ? ' gap' : '') + (k === lines.length - 1 ? ' last' : '')}><div class=${'rl rl-' + ln.type}>${inline(ln.text)}</div></div>`,
         { keepNext: ln.keep && k < lines.length - 1, cont: k > 0 && !ln.gap }));
     });
   }
@@ -309,7 +310,9 @@ function textLines(text) {
   for (const raw of String(text || '').trim().split('\n')) {
     const t = raw.trimEnd();
     if (!t.trim()) { gap = true; continue; }
-    out.push({ t, gap: gap && out.length > 0, keep: /:\s*$/.test(t) });
+    const { type, text: plain } = lineType(t);
+    // Títulos/subtítulos (e linhas que terminam em ":") não ficam sozinhos no pé da folha.
+    out.push({ t, type, text: plain, gap: gap && out.length > 0, keep: type[0] === 'h' || /:\s*$/.test(t) });
     gap = false;
   }
   return out;

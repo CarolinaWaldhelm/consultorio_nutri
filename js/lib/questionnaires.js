@@ -1,5 +1,6 @@
 // Regras de envio dos questionários (especificação §4.2) e montagem da mensagem do WhatsApp.
 import { daysBetween, todayISO, onlyDigits } from './util.js';
+import { toWhatsApp } from './richtext.js';
 import { ACTIVE_DAYS, isLost } from './nutrium.js';
 
 export const DEFAULT_FREQUENCY = 7;
@@ -68,7 +69,7 @@ export function fillMessage(template, patientName, link) {
 
 export function whatsappUrl(phone, text) {
   const n = whatsappNumber(phone);
-  return n ? `https://wa.me/${n}?text=${encodeURIComponent(text)}` : null;
+  return n ? `https://wa.me/${n}?text=${encodeURIComponent(toWhatsApp(text))}` : null; // **negrito** → *negrito*, tópicos → •
 }
 
 /**

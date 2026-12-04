@@ -682,7 +682,7 @@ function ConfigTab({ data, reload }) {
     <section class="card">
       <h2 class="card-title">Mensagem do WhatsApp</h2>
       <p class="muted small">Use <strong>[Nome]</strong> para o primeiro nome do paciente e <strong>[Link]</strong> para o link do questionário.</p>
-      <${AutoText} rows=${8} value=${msg} onInput=${setMsg} />
+      <${AutoText} rich rows=${8} value=${msg} onInput=${setMsg} />
       <h3 class="calc-step">Como fica</h3>
       <div class="quote">${fillMessage(msg, 'Maria Silva', formLink('exemplo-de-link'))}</div>
       <${ErrorBox} error=${error} />

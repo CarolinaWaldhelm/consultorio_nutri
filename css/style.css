@@ -677,3 +677,24 @@ body.drawer-open .prec-item { font-size: .82rem; }
 .nutrium-profiles { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .nutrium-profiles .np-item { display: inline-flex; align-items: center; gap: 4px; }
 .nutrium-profiles .np-off { opacity: .8; }
+/* Barrinha de formatação das caixas de texto (combinados, recomendações, mensagens) */
+.rich-edit { display: flex; flex-direction: column; gap: 4px; }
+.rich-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.rich-btn { border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 1px 8px; font-size: .78rem; cursor: pointer; color: var(--text, #222); }
+.rich-btn:hover { border-color: var(--primary); }
+.rich-bold { font-weight: 800; }
+.rich-h1 { font-weight: 700; } .rich-h2 { font-weight: 600; } .rich-h3 { font-style: italic; }
+.rich-hint { margin-left: 4px; }
+/* Texto formatado nas telas */
+.rt p { margin: 0; } .rt .rt-gap { height: .7em; }
+.rt ul { margin: 2px 0; padding-left: 1.2em; }
+.rt .rt-h1 { font-weight: 700; font-size: 1.1em; margin: 6px 0 2px; }
+.rt .rt-h2 { font-weight: 700; margin: 6px 0 2px; }
+.rt .rt-h3 { font-weight: 600; font-style: italic; margin: 4px 0 1px; }
+/* PDF: linhas formatadas (combinados e recomendações); espaços com padding (margem "vazaria" do quadro bege) */
+.rpt .rl-h1 { font-family: Georgia, serif; font-size: 1.12rem; color: var(--rv); padding: 4px 0 1px; }
+.rpt .rl-h2 { font-weight: 700; color: var(--rv); padding: 3px 0 1px; }
+.rpt .rl-h3 { font-weight: 600; font-style: italic; color: var(--rv); }
+.rpt .rl-li { position: relative; padding-left: 1.1em; }
+.rpt .rl-li::before { content: '•'; position: absolute; left: .25em; color: var(--rv); }
+.rpt .rl strong { font-weight: 700; }

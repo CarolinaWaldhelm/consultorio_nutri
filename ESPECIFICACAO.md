@@ -941,3 +941,9 @@ no `extensao-nutrium/README.md`):
 - **Assinatura do PDF mais compacta** (04/12/2026): a medida da assinatura não conta mais a margem de cima (~9 mm) que
   na folha não existe, o espaço acima dos pontinhos diminuiu e ela fica a 6 mm da borda. Assim cabe mais texto na
   última folha junto com a assinatura.
+- **Formatação de texto** (04/12/2026): barrinha **B · • Tópicos · Título · Subtítulo 1 · Subtítulo 2** em cima das caixas
+  de Combinados (consulta), Recomendações/Condutas e das mensagens (questionário, lembrete de consulta, retorno, cancelou,
+  faltou). Marcas simples no texto (`js/lib/richtext.js`): `**negrito**`, linha com `- ` = tópico, `# ` título, `## `
+  subtítulo 1, `### ` subtítulo 2. **PDF** e lista de Recomendações: formatado de verdade (títulos não ficam sozinhos no
+  pé da folha). **WhatsApp** (`whatsappUrl`): títulos e negrito viram `*negrito*`, tópicos `•`. **Nutrium**
+  (`deliverNutrium`) e "📋 Copiar" das Recomendações: texto simples, sem as marcas, tópicos `•`.

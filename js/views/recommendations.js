@@ -4,6 +4,7 @@ import { html, useState, useEffect, useMemo } from '../lib/preact.js';
 import { supabase, run } from '../lib/db.js';
 import { norm } from '../lib/util.js';
 import { copyOrShow } from '../lib/prompts.js';
+import { RichText, toPlain } from '../lib/richtext.js';
 import { Modal, Field, ErrorBox, Loading, AutoText } from './common.js';
 
 const KINDS = {
@@ -49,7 +50,7 @@ export function RecommendationsPage({ kind = 'recomendacao' }) {
   }, [items, q, cat]);
 
   async function copy(r) {
-    await copyOrShow(r.body);
+    await copyOrShow(toPlain(r.body)); // texto simples (serve para colar em qualquer lugar)
     setCopied(r.id);
     setTimeout(() => setCopied((x) => (x === r.id ? null : x)), 2500);
   }
@@ -105,8 +106,8 @@ export function RecommendationsPage({ kind = 'recomendacao' }) {
                 <button class="rec-row-title" onClick=${() => setOpen({ ...open, [r.id]: !isOpen })} aria-expanded=${!!isOpen}>
                   <span class="muted">${isOpen ? '▾' : '▸'}</span> ${r.title}
                 </button>
-                ${!isOpen && html`<div class="rec-row-preview muted small">${r.body.replace(/\s+/g, ' ').slice(0, 160)}${r.body.length > 160 ? '…' : ''}</div>`}
-                ${isOpen && html`<div class="rec-body">${r.body}</div>`}
+                ${!isOpen && html`<div class="rec-row-preview muted small">${toPlain(r.body).replace(/\s+/g, ' ').slice(0, 160)}${r.body.length > 160 ? '…' : ''}</div>`}
+                ${isOpen && html`<div class="rec-body"><${RichText} text=${r.body} /></div>`}
               </div>
               <span class="row-actions rec-row-actions">
                 ${kind === 'recomendacao' && html`<label class=${'rec-switch' + (r.active === false ? ' off' : '')}
@@ -154,7 +155,7 @@ function RecEditor({ rec, kind, categories, onClose, onSaved }) {
         <datalist id="rec-cats">${categories.map((c) => html`<option value=${c} />`)}</datalist>
       <//>
       <${Field} label=${K.bodyLabel}>
-        <${AutoText} rows=${10} value=${body} onInput=${setBody} placeholder=${K.bodyPh} />
+        <${AutoText} rich rows=${10} value=${body} onInput=${setBody} placeholder=${K.bodyPh} />
       <//>
       <${ErrorBox} error=${error} />
       <div class="actions">

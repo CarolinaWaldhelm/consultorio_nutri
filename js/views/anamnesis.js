@@ -173,7 +173,7 @@ export function AnamnesisDrawer({ consultation, patientName, otherDates, onSaved
           : html`
             <label class="field">
               <span class="field-label">${label}</span>
-              <${AutoText} value=${c.anamnesis[k]} onInput=${setField(k)} />
+              <${AutoText} rich=${k === 'combinados'} value=${c.anamnesis[k]} onInput=${setField(k)} />
               ${hint && html`<span class="field-hint">${hint}</span>`}
             </label>`)}
         <div class="drawer-foot">
