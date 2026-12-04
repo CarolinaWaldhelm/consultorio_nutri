@@ -139,7 +139,7 @@ function Report({ data, parts, message, brand }) {
     lines.forEach((ln, k) => {
       const first = k === 0, lastLn = k === lines.length - 1;
       add('combo-' + k, null, {
-        keepNext: ln.keep && !lastLn, cutPad: first && lastLn ? 0 : CUT,
+        keepNext: ln.keep && !lastLn, cutPad: first && lastLn ? 0 : CUT, cont: !first && !ln.gap,
         render: (pageTop, pageEnd) => html`<div class=${'rpt-combo' + (first ? ' first' : ' cont') + (lastLn ? ' last' : '') + (ln.gap ? ' gap' : '')
           + (!first && pageTop ? ' cut-top' : '') + (!lastLn && pageEnd ? ' cut-bottom' : '')}>${first && html`<div class="rpt-combo-date">Consulta de ${fmtDate(lastCombo.date)}</div>`}${ln.t}</div>`,
       });
@@ -159,7 +159,7 @@ function Report({ data, parts, message, brand }) {
       add('rec-t-' + r.id, html`<div class="rpt-rec-title">${r.title}</div>`, { keepNext: true });
       const lines = textLines(r.body);
       lines.forEach((ln, k) => add('rec-' + r.id + '-' + k, html`<div class=${'rpt-rec-body' + (ln.gap ? ' gap' : '') + (k === lines.length - 1 ? ' last' : '')}>${ln.t}</div>`,
-        { keepNext: ln.keep && k < lines.length - 1 }));
+        { keepNext: ln.keep && k < lines.length - 1, cont: k > 0 && !ln.gap }));
     });
   }
   if (parts.questions && (data.responses || []).length > 0) {
@@ -336,14 +336,20 @@ function paginate(blocks, hs, theadH, sigH) {
   // A assinatura ocupa o pé da última folha; se não couber, abre uma folha nova para ela.
   const sigTop = (297 - 14) * MM - SIG_BOTTOM - sigH;
   if (sigH && used > sigTop - 10) { pages.push([]); used = 0; }
-  // A última folha não fica só com a assinatura ou com um pedacinho: puxa da folha anterior um pedaço de pelo menos
-  // ~4 cm (por exemplo, as últimas linhas da tabela), junto com os títulos que vêm logo antes dele.
-  if (pages.length > 1 && used < 40 * MM) {
+  // A última folha não fica só com a assinatura (sem nenhum conteúdo): puxa da folha anterior o mínimo (~1 cm), sem cortar um
+  // parágrafo no meio (texto: vai o último parágrafo inteiro; tabela: as últimas linhas) e junto com os títulos que vêm
+  // logo antes. Assim a folha anterior continua cheia (antes puxava ~4 cm e sobrava espaço vazio nela).
+  if (pages.length > 1 && used < 5 * MM) { // só quando a última folha ficaria sem nenhum conteúdo
     const prev = pages[pages.length - 2];
     const last = cur();
     let h = used;
     const take = () => { const i = prev.pop(); last.unshift(i); h += hs[i]; };
-    while (prev.length > 1 && (h < 40 * MM || blocks[prev[prev.length - 1]].keepNext)) take();
+    while (prev.length > 1) {
+      const head = last.length ? blocks[last[0]] : null;
+      const more = h - used < 10 * MM || (head && head.cont && h < 80 * MM) || blocks[prev[prev.length - 1]].keepNext;
+      if (!more) break;
+      take();
+    }
   }
   return pages;
 }

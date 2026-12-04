@@ -935,3 +935,6 @@ no `extensao-nutrium/README.md`):
 - **Gráficos com muitos registros** (04/12/2026): margem nas pontas (3% do período, mínimo 1 dia) para o primeiro e o
   último ponto aparecerem inteiros; embaixo, sempre a data da primeira e da última medida (e algumas no meio). Com mais de
   12 registros, o gráfico ocupa a **largura toda e fica mais baixo** (ficha e PDF); no PDF, os demais continuam em pares.
+- **Última folha do PDF** (04/12/2026): só puxa conteúdo da folha anterior quando a última ficaria **só com a
+  assinatura**, e então leva o mínimo (último parágrafo inteiro, sem cortar no meio). Antes puxava ~4 cm e deixava espaço
+  vazio na folha anterior quando o texto passava um pouquinho da página.
