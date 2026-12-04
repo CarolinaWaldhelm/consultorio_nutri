@@ -67,6 +67,28 @@ export function Loading({ text = 'Carregando…' }) {
 }
 
 /** Textarea que cresce conforme o conteúdo. */
+/**
+ * Ajusta a altura da caixa ao texto sem a tela pular: para medir, a caixa encolhe por um instante, e a janela (ou o
+ * quadro com rolagem própria) perdia a posição. Guarda a rolagem de quem rola e devolve logo depois.
+ */
+function fitHeight(el) {
+  const scrollers = [];
+  for (let a = el.parentElement; a; a = a.parentElement) {
+    const oy = getComputedStyle(a).overflowY;
+    if ((oy === 'auto' || oy === 'scroll') && a.scrollHeight > a.clientHeight) scrollers.push([a, a.scrollTop]);
+  }
+  const page = document.scrollingElement;
+  const pageTop = page ? page.scrollTop : 0;
+  const before = el.style.height;
+  el.style.height = 'auto';
+  const h = el.scrollHeight + 2 + 'px';
+  el.style.height = h;
+  if (h !== before || scrollers.length) {
+    for (const [a, top] of scrollers) a.scrollTop = top;
+    if (page) page.scrollTop = pageTop;
+  }
+}
+
 // rich: mostra a barrinha de formatação (negrito, tópicos, título, subtítulos) em cima da caixa de texto.
 // Atalhos (no meio do texto, sem voltar à barrinha): Ctrl+B negrito · Ctrl+Shift+8 tópicos · Alt+1 título ·
 // Alt+2 subtítulo 1 · Alt+3 subtítulo 2. images: deixa colar (Ctrl+V) ou escolher imagem (só onde vai para o PDF).
@@ -111,7 +133,7 @@ export function AutoText({ value, onInput, rows = 2, placeholder, rich = false, 
     e.preventDefault();
     format(kind);
   }
-  const grow = (el) => { if (el) { area.current = el; el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px'; } };
+  const grow = (el) => { if (el) { area.current = el; fitHeight(el); } };
   function format(kind) {
     const el = area.current;
     if (!el) return;
@@ -126,7 +148,7 @@ export function AutoText({ value, onInput, rows = 2, placeholder, rich = false, 
       value=${value || ''}
       placeholder=${placeholder}
       ref=${grow}
-      onInput=${(e) => { grow(e.target); onInput(e.target.value); }}
+      onInput=${(e) => { fitHeight(e.target); onInput(e.target.value); }}
       onKeyDown=${onKeyDown}
       onPaste=${onPaste}
     ></textarea>`;
