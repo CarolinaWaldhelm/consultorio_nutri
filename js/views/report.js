@@ -152,7 +152,7 @@ function Report({ data, parts, message, brand, images = new Map() }) {
       const first = k === 0, lastLn = k === lines.length - 1;
       add('combo-' + k, null, {
         keepNext: ln.keep && !lastLn, cutPad: first && lastLn ? 0 : CUT, cont: !first && !ln.gap,
-        render: (pageTop, pageEnd) => html`<div class=${'rpt-combo' + (first ? ' first' : ' cont') + (lastLn ? ' last' : '') + (ln.gap ? ' gap' : '')
+        render: (pageTop, pageEnd) => html`<div style=${ln.gaps > 1 && !pageTop ? `padding-top:${(ln.gaps * 1.55).toFixed(2)}em` : ''} class=${'rpt-combo' + (first ? ' first' : ' cont') + (lastLn ? ' last' : '') + (ln.gap ? ' gap' : '')
           + (!first && pageTop ? ' cut-top' : '') + (!lastLn && pageEnd ? ' cut-bottom' : '')}>${first && html`<div class="rpt-combo-date">Consulta de ${fmtDate(lastCombo.date)}</div>`}${lineEl(ln)}</div>`,
       });
     });
@@ -170,7 +170,7 @@ function Report({ data, parts, message, brand, images = new Map() }) {
       }
       add('rec-t-' + r.id, html`<div class="rpt-rec-title">${r.title}</div>`, { keepNext: true });
       const lines = textLines(r.body);
-      lines.forEach((ln, k) => add('rec-' + r.id + '-' + k, html`<div class=${'rpt-rec-body' + (ln.gap ? ' gap' : '') + (k === lines.length - 1 ? ' last' : '')}>${lineEl(ln)}</div>`,
+      lines.forEach((ln, k) => add('rec-' + r.id + '-' + k, html`<div style=${ln.gaps ? `padding-top:${(ln.gaps * 1.55).toFixed(2)}em` : ''} class=${'rpt-rec-body' + (k === lines.length - 1 ? ' last' : '')}>${lineEl(ln)}</div>`,
         { keepNext: ln.keep && k < lines.length - 1, cont: k > 0 && !ln.gap }));
     });
   }
@@ -317,14 +317,15 @@ const CUT = 12; // px de respiro quando o quadro dos Combinados fecha no pé ou 
  *  gap = havia linha em branco antes; keep = a linha termina em ":" (é um subtítulo e não fica sozinha no pé da folha). */
 function textLines(text) {
   const out = [];
-  let gap = false;
-  for (const raw of String(text || '').trim().split('\n')) {
+  let gaps = 0; // linhas em branco seguidas antes desta (cada uma vira o espaço de uma linha no PDF, até 3)
+  for (const raw of String(text || '').replace(/^\s*\n/, '').trimEnd().split('\n')) {
     const t = raw.trimEnd();
-    if (!t.trim()) { gap = true; continue; }
+    if (!t.trim()) { gaps += 1; continue; }
     const { type, text: plain, id } = lineType(t);
+    const g = out.length ? Math.min(gaps, 3) : 0;
     // Títulos/subtítulos (e linhas que terminam em ":") não ficam sozinhos no pé da folha.
-    out.push({ t, type, text: plain, id, gap: gap && out.length > 0, keep: type[0] === 'h' || /:\s*$/.test(t) });
-    gap = false;
+    out.push({ t, type, text: plain, id, gap: g > 0, gaps: g, keep: type[0] === 'h' || /:\s*$/.test(t) });
+    gaps = 0;
   }
   return out;
 }

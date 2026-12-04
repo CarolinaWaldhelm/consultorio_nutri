@@ -646,7 +646,7 @@ body.drawer-open .prec-item { font-size: .82rem; }
 
 .rpt-rec-title { font-family: Georgia, serif; font-size: 1rem; color: var(--rv); padding-top: 10px; margin-bottom: 3px; }
 .rpt-rec-body { font-size: .86rem; line-height: 1.55; white-space: pre-wrap; }
-.rpt-rec-body.gap { padding-top: 6px; }
+/* espaço das linhas em branco: inline (padding-top = n × 1 linha) */
 .rpt-rec-body.last { padding-bottom: 10px; border-bottom: 1px solid #f0ebe0; }
 
 .rec-switch { display: inline-flex; align-items: center; gap: 6px; font-size: .82rem; color: var(--primary-dark); cursor: pointer; margin-right: 4px; min-width: 78px; }
@@ -692,9 +692,9 @@ body.drawer-open .prec-item { font-size: .82rem; }
 .rt .rt-h2 { font-weight: 700; margin: 6px 0 2px; }
 .rt .rt-h3 { font-weight: 600; font-style: italic; margin: 4px 0 1px; }
 /* PDF: linhas formatadas (combinados e recomendações); espaços com padding (margem "vazaria" do quadro bege) */
-.rpt .rl-h1 { font-family: Georgia, serif; font-size: 1.12rem; color: var(--rv); padding: 4px 0 1px; }
-.rpt .rl-h2 { font-weight: 700; color: var(--rv); padding: 3px 0 1px; }
-.rpt .rl-h3 { font-weight: 600; font-style: italic; color: var(--rv); }
+.rpt .rl-h1 { font-family: Georgia, serif; font-size: 1.12rem; color: var(--rv); padding: .7em 0 .15em; }
+.rpt .rl-h2 { font-weight: 700; color: var(--rv); padding: .6em 0 .1em; }
+.rpt .rl-h3 { font-weight: 600; font-style: italic; color: var(--rv); padding: .45em 0 .05em; }
 .rpt .rl-li { position: relative; padding-left: 1.1em; }
 .rpt .rl-li::before { content: '•'; position: absolute; left: .25em; color: var(--rv); }
 .rpt .rl strong { font-weight: 700; }

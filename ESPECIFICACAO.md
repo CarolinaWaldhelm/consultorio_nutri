@@ -958,3 +958,6 @@ no `extensao-nutrium/README.md`):
   janela com rolagem própria (ex.: modal de editar recomendação) pulava para o início/fim. Agora a rolagem de quem rola
   (modal e página) é guardada e devolvida na hora (`fitHeight` em common.js). No Chrome/Edge novos a caixa usa o
   `field-sizing: content` do próprio navegador (cresce sem encolher para medir); a medida antiga fica só como reserva.
+- **Espaçamento fiel no PDF** (05/12/2026): nos combinados e recomendações, cada linha em branco vira o espaço de uma
+  linha (até 3 seguidas; antes várias viravam um espacinho só), títulos/subtítulos têm respiro antes, e o recuo do
+  começo da linha (subitens "o …") é mantido.
