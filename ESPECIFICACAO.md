@@ -961,3 +961,7 @@ no `extensao-nutrium/README.md`):
 - **Espaçamento fiel no PDF** (05/12/2026): nos combinados e recomendações, cada linha em branco vira o espaço de uma
   linha (até 3 seguidas; antes várias viravam um espacinho só), títulos/subtítulos têm respiro antes, e o recuo do
   começo da linha (subitens "o …") é mantido.
+- **Tamanho e posição das imagens** (05/12/2026): embaixo da caixa de texto, cada miniatura tem **Tamanho**
+  (Automático · Pequena 30% · Média 50% · Grande 75% · Largura toda) e **posição** (⬅ esquerda · ↔ centro · ➡ direita).
+  A escolha fica na própria marca: `[imagem:ID|50%|centro]`. PDF e tela de Recomendações respeitam (a largura é da
+  área do texto; altura proporcional, com limite para não passar da folha).

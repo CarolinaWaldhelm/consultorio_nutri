@@ -9,7 +9,8 @@ import { loadTextImages, cachedTextImage } from './textimages.js';
 export function lineType(raw) {
   const s = String(raw ?? '');
   let m;
-  if ((m = /^\s*\[imagem:([0-9a-f-]{36})\]\s*$/i.exec(s))) return { type: 'img', text: '', id: m[1] };
+  // Imagem: [imagem:ID] ou [imagem:ID|tamanho|posição], ex.: [imagem:ID|50%|centro]
+  if ((m = /^\s*\[imagem:([0-9a-f-]{36})((?:\|[^\]|]*){0,2})\]\s*$/i.exec(s))) return { type: 'img', text: '', id: m[1], ...imageOpts(m[2]) };
   if ((m = /^\s*###\s+(.*)$/.exec(s))) return { type: 'h3', text: m[1] };
   if ((m = /^\s*##\s+(.*)$/.exec(s))) return { type: 'h2', text: m[1] };
   if ((m = /^\s*#\s+(.*)$/.exec(s))) return { type: 'h1', text: m[1] };
@@ -54,7 +55,7 @@ export function RichText({ text, class: cls = '' }) {
     const { type, text: t } = lineType(raw);
     if (type === 'li') { (list ||= []).push(html`<li>${inline(t)}</li>`); return; }
     if (list) { out.push(html`<ul>${list}</ul>`); list = null; }
-    if (type === 'img') { out.push(html`<${TextImage} id=${lineType(raw).id} />`); return; }
+    if (type === 'img') { const o = lineType(raw); out.push(html`<${TextImage} id=${o.id} size=${o.size} align=${o.align} />`); return; }
     if (type === 'p') out.push(t.trim() ? html`<p>${inline(t)}</p>` : html`<p class="rt-gap"></p>`);
     else out.push(html`<div class=${'rt-' + type}>${inline(t)}</div>`);
   });
@@ -85,10 +86,36 @@ export function applyFormat(value, start, end, kind) {
 }
 
 /** Imagem colada no texto (busca na tabela text_images, com memória). */
-export function TextImage({ id }) {
+export function TextImage({ id, size = '', align = 'esquerda', thumb = false }) {
   const [img, setImg] = useState(() => cachedTextImage(id));
   useEffect(() => { if (!img) loadTextImages([id]).then((m) => setImg(m.get(id) || false)).catch(() => setImg(false)); }, [id]);
   if (img === false) return html`<div class="muted small">(imagem não encontrada)</div>`;
   if (!img) return html`<div class="muted small">carregando imagem…</div>`;
-  return html`<img class="rt-img" src=${img.data} alt="" style=${img.width ? `aspect-ratio:${img.width}/${img.height}` : ''} />`;
+  return html`<img class="rt-img" src=${img.data} alt="" style=${thumb ? '' : imageStyle(img, size, align, 110)} />`;
+}
+
+// Tamanhos e posições das imagens (escolhidos embaixo da caixa de texto).
+export const IMG_SIZES = [['', 'Automático'], ['30%', 'Pequena'], ['50%', 'Média'], ['75%', 'Grande'], ['100%', 'Largura toda']];
+export const IMG_ALIGNS = [['esquerda', '⬅', 'À esquerda'], ['centro', '↔', 'No centro'], ['direita', '➡', 'À direita']];
+function imageOpts(rest) {
+  const parts = String(rest || '').split('|').map((x) => x.trim().toLowerCase()).filter(Boolean);
+  const size = parts.find((x) => /^\d{1,3}%$/.test(x)) || '';
+  const align = parts.find((x) => ['esquerda', 'centro', 'direita'].includes(x)) || 'esquerda';
+  return { size, align };
+}
+/** Troca o tamanho/posição de uma imagem no texto (reescreve a marca da linha dela). */
+export function setImageOpts(value, id, { size, align }) {
+  return String(value ?? '').split('\n').map((l) => {
+    const t = lineType(l);
+    if (t.type !== 'img' || t.id !== id) return l;
+    const sz = size ?? t.size, al = align ?? t.align;
+    return `[imagem:${id}${sz || al !== 'esquerda' ? `|${sz || 'auto'}` : ''}${al !== 'esquerda' ? `|${al}` : ''}]`;
+  }).join('\n');
+}
+/** Estilo da imagem: largura escolhida (ou automática) e posição. maxH: altura máxima em mm (só no automático). */
+export function imageStyle(img, size, align, autoMaxMm) {
+  const ratio = img.width && img.height ? img.width / img.height : 4 / 3;
+  const width = /^\d+%$/.test(size || '') ? `min(${size}, ${(230 * ratio).toFixed(1)}mm)` : `min(100%, ${(autoMaxMm * ratio).toFixed(1)}mm)`;
+  const margin = align === 'centro' ? 'margin-left:auto;margin-right:auto' : align === 'direita' ? 'margin-left:auto;margin-right:0' : 'margin-left:0;margin-right:auto';
+  return `width:${width};aspect-ratio:${ratio};${margin}`;
 }

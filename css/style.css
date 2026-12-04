@@ -705,3 +705,9 @@ body.drawer-open .prec-item { font-size: .82rem; }
 .rpt .rl-img img { display: block; height: auto; border-radius: 6px; }
 .rich-thumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .rich-thumbs .rt-img { height: 60px; width: auto; max-width: 120px; object-fit: cover; margin: 0; border: 1px solid var(--line); border-radius: 6px; display: block; }
+.rich-thumb { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; }
+.rich-thumb-ctl { display: flex; flex-direction: column; gap: 4px; }
+.rich-thumb-ctl select { width: auto; padding: 1px 4px; font-size: .78rem; }
+.rich-align { display: flex; gap: 2px; }
+.rich-btn.on { background: var(--primary-soft); border-color: var(--primary); }
+.rt .rt-img { max-height: none; }

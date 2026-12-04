@@ -1,7 +1,7 @@
 import { html, render, useEffect, useLayoutEffect, useRef, useState } from '../lib/preact.js';
 import { whatsappNumber } from '../lib/questionnaires.js';
 import { supabase, run } from '../lib/db.js';
-import { applyFormat, TextImage } from '../lib/richtext.js';
+import { applyFormat, TextImage, lineType, setImageOpts, IMG_SIZES, IMG_ALIGNS } from '../lib/richtext.js';
 import { saveTextImage, imageIds } from '../lib/textimages.js';
 
 /**
@@ -173,7 +173,17 @@ export function AutoText({ value, onInput, rows = 2, placeholder, rich = false, 
         <span class="muted small rich-hint">atalhos: Ctrl+B · Ctrl+Shift+8 · Alt+1/2/3${images ? ' · cole imagens com Ctrl+V' : ''}</span>
       </div>
       ${box}
-      ${images && imageIds(value).length > 0 && html`<div class="rich-thumbs">${imageIds(value).map((id) => html`<${TextImage} id=${id} />`)}
+      ${images && imageIds(value).length > 0 && html`<div class="rich-thumbs">
+        ${String(value || '').split('\n').map(lineType).filter((t) => t.type === 'img').map((t) => html`
+          <div class="rich-thumb">
+            <${TextImage} id=${t.id} thumb />
+            <div class="rich-thumb-ctl">
+              <select aria-label="Tamanho da imagem" value=${t.size} onChange=${(e) => onInput(setImageOpts(value, t.id, { size: e.target.value }))}>
+                ${IMG_SIZES.map(([v, l]) => html`<option value=${v}>${l}</option>`)}
+              </select>
+              <span class="rich-align">${IMG_ALIGNS.map(([v, icon, l]) => html`<button type="button" class=${'rich-btn' + (t.align === v ? ' on' : '')} title=${l} onClick=${() => onInput(setImageOpts(value, t.id, { align: v }))}>${icon}</button>`)}</span>
+            </div>
+          </div>`)}
         <span class="muted small">cada imagem aparece no texto como [imagem:…]; apague essa linha para tirar a imagem</span></div>`}
     </div>`;
 }

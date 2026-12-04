@@ -9,7 +9,7 @@ import { dateOf } from '../lib/questionnaires.js';
 import { Modal } from './common.js';
 import { MARKER, markerOf, labGroup, labOrder, referenceFor, referenceStatus, ageAt } from '../lib/labs.js';
 import { MetricChart, WIDE as WIDE_CHART } from './charts.js';
-import { lineType, inline } from '../lib/richtext.js';
+import { lineType, inline, imageStyle } from '../lib/richtext.js';
 import { loadTextImages, imageIds } from '../lib/textimages.js';
 import { seriesOf, fmtNum, composition, fatDeltaText } from './body.js';
 
@@ -105,8 +105,7 @@ function Report({ data, parts, message, brand, images = new Map() }) {
     if (ln.type === 'img') {
       const im = images.get(ln.id);
       if (!im) return html`<div class="rl muted">(imagem)</div>`;
-      const ratio = im.width && im.height ? im.width / im.height : 4 / 3;
-      return html`<div class="rl rl-img"><img src=${im.data} alt="" style=${`width:min(100%, ${(65 * ratio).toFixed(1)}mm);aspect-ratio:${ratio}`} /></div>`;
+      return html`<div class="rl rl-img"><img src=${im.data} alt="" style=${imageStyle(im, ln.size, ln.align, 65)} /></div>`;
     }
     return html`<div class=${'rl rl-' + ln.type}>${inline(ln.text)}</div>`;
   };
@@ -321,10 +320,10 @@ function textLines(text) {
   for (const raw of String(text || '').replace(/^\s*\n/, '').trimEnd().split('\n')) {
     const t = raw.trimEnd();
     if (!t.trim()) { gaps += 1; continue; }
-    const { type, text: plain, id } = lineType(t);
+    const { type, text: plain, id, size, align } = lineType(t);
     const g = out.length ? Math.min(gaps, 3) : 0;
     // Títulos/subtítulos (e linhas que terminam em ":") não ficam sozinhos no pé da folha.
-    out.push({ t, type, text: plain, id, gap: g > 0, gaps: g, keep: type[0] === 'h' || /:\s*$/.test(t) });
+    out.push({ t, type, text: plain, id, size, align, gap: g > 0, gaps: g, keep: type[0] === 'h' || /:\s*$/.test(t) });
     gaps = 0;
   }
   return out;

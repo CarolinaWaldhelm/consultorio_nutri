@@ -43,5 +43,5 @@ export const cachedTextImage = (id) => cache.get(id) || null;
 
 /** Ids das imagens marcadas num texto. */
 export function imageIds(text) {
-  return [...String(text || '').matchAll(/\[imagem:([0-9a-f-]{36})\]/gi)].map((m) => m[1]);
+  return [...String(text || '').matchAll(/\[imagem:([0-9a-f-]{36})(?:\|[^\]]*)?\]/gi)].map((m) => m[1]);
 }
