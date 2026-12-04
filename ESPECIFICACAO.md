@@ -956,4 +956,5 @@ no `extensao-nutrium/README.md`):
   WhatsApp/Nutrium as imagens ficam de fora (vão só como texto).
 - **Caixas de texto longas** (04/12/2026): ao crescer junto com o texto, a caixa encolhia por um instante para medir e a
   janela com rolagem própria (ex.: modal de editar recomendação) pulava para o início/fim. Agora a rolagem de quem rola
-  (modal e página) é guardada e devolvida na hora (`fitHeight` em common.js).
+  (modal e página) é guardada e devolvida na hora (`fitHeight` em common.js). No Chrome/Edge novos a caixa usa o
+  `field-sizing: content` do próprio navegador (cresce sem encolher para medir); a medida antiga fica só como reserva.

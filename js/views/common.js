@@ -71,7 +71,18 @@ export function Loading({ text = 'Carregando…' }) {
  * Ajusta a altura da caixa ao texto sem a tela pular: para medir, a caixa encolhe por um instante, e a janela (ou o
  * quadro com rolagem própria) perdia a posição. Guarda a rolagem de quem rola e devolve logo depois.
  */
+// Chrome/Edge novos: a própria caixa cresce com o texto (field-sizing), sem encolher para medir — nada pula.
+const NATIVE_FIT = typeof CSS !== 'undefined' && CSS.supports && CSS.supports('field-sizing', 'content');
 function fitHeight(el) {
+  if (NATIVE_FIT) {
+    if (el.style.fieldSizing !== 'content') {
+      const rows = Number(el.getAttribute('rows')) || 2;
+      el.style.fieldSizing = 'content';
+      el.style.height = 'auto';
+      el.style.minHeight = `calc(${rows} * 1.5em + 16px)`;
+    }
+    return;
+  }
   const scrollers = [];
   for (let a = el.parentElement; a; a = a.parentElement) {
     const oy = getComputedStyle(a).overflowY;
