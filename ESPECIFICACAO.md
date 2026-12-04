@@ -938,3 +938,6 @@ no `extensao-nutrium/README.md`):
 - **Última folha do PDF** (04/12/2026): só puxa conteúdo da folha anterior quando a última ficaria **só com a
   assinatura**, e então leva o mínimo (último parágrafo inteiro, sem cortar no meio). Antes puxava ~4 cm e deixava espaço
   vazio na folha anterior quando o texto passava um pouquinho da página.
+- **Assinatura do PDF mais compacta** (04/12/2026): a medida da assinatura não conta mais a margem de cima (~9 mm) que
+  na folha não existe, o espaço acima dos pontinhos diminuiu e ela fica a 6 mm da borda. Assim cabe mais texto na
+  última folha junto com a assinatura.

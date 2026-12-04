@@ -298,7 +298,7 @@ function Report({ data, parts, message, brand }) {
 // Folha A4 (mm → px da tela, 96 por polegada): margem de cima 14 mm, rodapé reservado 20 mm.
 const MM = 96 / 25.4;
 const AVAIL = (297 - 14 - 20) * MM;
-const SIG_BOTTOM = 8 * MM; // a assinatura fica 8 mm acima da borda de baixo da última folha
+const SIG_BOTTOM = 6 * MM; // a assinatura fica 6 mm acima da borda de baixo da última folha
 const CUT = 12; // px de respiro quando o quadro dos Combinados fecha no pé ou reabre no topo da folha
 
 /** Quebra um texto em linhas (cada linha vira um bloco, para o que não couber continuar na folha seguinte).
