@@ -19,6 +19,7 @@ function parseRoute(hash) {
   if (parts[0] === 'recomendacoes') return { name: 'recommendations' };
   if (parts[0] === 'condutas') return { name: 'conducts' };
   if (parts[0] === 'combinados') return { name: 'combos' };
+  if (parts[0] === 'textos') return { name: 'texts' };
   if (parts[0] === 'lembretes') return { name: 'appointments', tab: parts[1] || null };
   return { name: 'home' };
 }
@@ -46,6 +47,7 @@ function App() {
   else if (route.name === 'recommendations') page = html`<${RecommendationsPage} key="rec" kind="recomendacao" />`;
   else if (route.name === 'conducts') page = html`<${RecommendationsPage} key="cond" kind="conduta" />`;
   else if (route.name === 'combos') page = html`<${RecommendationsPage} key="comb" kind="combinado" />`;
+  else if (route.name === 'texts') page = html`<${RecommendationsPage} key="txt" kind="texto" />`;
   else if (route.name === 'appointments') page = html`<${AppointmentsPage} key=${route.tab || ''} initialTab=${route.tab || 'enviar'} />`;
   else page = html`<${Home} />`;
 
@@ -58,6 +60,7 @@ function App() {
         <a href="#/recomendacoes" class=${route.name === 'recommendations' ? 'active' : ''}>Recomendações</a>
         <a href="#/combinados" class=${route.name === 'combos' ? 'active' : ''}>Combinados</a>
         <a href="#/condutas" class=${route.name === 'conducts' ? 'active' : ''}>Condutas</a>
+        <a href="#/textos" class=${route.name === 'texts' ? 'active' : ''}>Textos prontos</a>
         <a href="#/importar" class=${route.name === 'import' ? 'active' : ''}>Importar Nutrium</a>
         <a href="#/config" class=${route.name === 'config' ? 'active' : ''}>⚙️ Configurações</a>
       </nav>
