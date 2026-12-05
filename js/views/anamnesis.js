@@ -3,10 +3,11 @@ import { html, useState, useEffect, useRef } from '../lib/preact.js';
 import { supabase, run } from '../lib/db.js';
 import { OBJECTIVES, fmtDate } from '../lib/util.js';
 import { AutoText, ErrorBox } from './common.js';
+import { PatientRecs } from './patientrecs.js';
 
 export const FIELDS = {
   inicial: [
-    ['objetivos', 'Objetivos da consulta'],
+    ['objetivos', 'Resumo geral'], // (a pedido; antes "Objetivos da consulta" — a chave continua 'objetivos')
     ['@objetivo'],
     ['intestino_agua', 'Funcionamento do intestino e água'],
     ['sono', 'Qualidade do sono'],
@@ -46,7 +47,7 @@ export function ObjectivePicker({ value, onChange }) {
     </div>`;
 }
 
-export function AnamnesisDrawer({ consultation, patientName, otherDates, onSaved, onDeleted, onClose, onNew, onCopyDay }) {
+export function AnamnesisDrawer({ consultation, patientName, otherDates, onSaved, onDeleted, onClose, onNew, onCopyDay, patientId, combos = [], patientRecs = [], onPatientRecs = () => {} }) {
   const [c, setC] = useState(consultation);
   const [status, setStatus] = useState('saved'); // saved | dirty | saving | error
   const [savedAt, setSavedAt] = useState(null);
@@ -170,10 +171,19 @@ export function AnamnesisDrawer({ consultation, patientName, otherDates, onSaved
         <${ErrorBox} error=${error} />
         ${FIELDS[c.type].map(([k, label, hint]) => k === '@objetivo'
           ? html`<${ObjectivePicker} value=${c.objective} onChange=${(v) => change({ objective: v })} />`
-          : html`
+          : k === 'combinados'
+            ? html`
+              <div class="field">
+                <span class="field-label">${label}</span>
+                <span class="field-hint">Ligue os combinados prontos que valem para ${patientName ? patientName.split(' ')[0] : 'este paciente'} e escreva os extras na caixa abaixo. No PDF, sai tudo junto como um texto só.</span>
+                <${PatientRecs} kind="combinado" embedded patientId=${patientId} patientName=${patientName} recs=${combos} selected=${patientRecs} onChange=${onPatientRecs} />
+                <span class="field-label" style="margin-top:6px">Extras</span>
+                <${AutoText} rich images value=${c.anamnesis[k]} onInput=${setField(k)} />
+              </div>`
+            : html`
             <label class="field">
               <span class="field-label">${label}</span>
-              <${AutoText} rich=${k === 'combinados'} images=${k === 'combinados'} value=${c.anamnesis[k]} onInput=${setField(k)} />
+              <${AutoText} value=${c.anamnesis[k]} onInput=${setField(k)} />
               ${hint && html`<span class="field-hint">${hint}</span>`}
             </label>`)}
         <div class="drawer-foot">

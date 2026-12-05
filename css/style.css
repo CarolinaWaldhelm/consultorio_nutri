@@ -711,3 +711,6 @@ body.drawer-open .prec-item { font-size: .82rem; }
 .rich-align { display: flex; gap: 2px; }
 .rich-btn.on { background: var(--primary-soft); border-color: var(--primary); }
 .rt .rt-img { max-height: none; }
+/* Combinados prontos dentro do painel de anotações da consulta */
+.prec-embedded { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-top: 4px; }
+.prec-embedded .prec-list { max-height: 220px; overflow-y: auto; }

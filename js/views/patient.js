@@ -114,8 +114,6 @@ export function PatientPage({ id }) {
     <aside class="patient-side">
       <${PatientRecs} patientId=${id} patientName=${patient.name} recs=${data.recs || []} selected=${data.patientRecs || []}
         onChange=${(patientRecs) => setData((d) => ({ ...d, patientRecs }))} />
-      <${PatientRecs} kind="combinado" patientId=${id} patientName=${patient.name} recs=${data.combos || []} selected=${data.patientRecs || []}
-        onChange=${(patientRecs) => setData((d) => ({ ...d, patientRecs }))} />
     </aside>
     <div class="patient-main">
       <a class="back" href="#/">← Pacientes</a>
@@ -177,6 +175,10 @@ export function PatientPage({ id }) {
         onSaved=${replaceConsultation}
         onDeleted=${(cid) => { setOpenId(null); setData((d) => ({ ...d, consultations: d.consultations.filter((c) => c.id !== cid) })); }}
         onClose=${() => setOpenId(null)}
+        patientId=${id}
+        combos=${data.combos || []}
+        patientRecs=${data.patientRecs || []}
+        onPatientRecs=${(patientRecs) => setData((d) => ({ ...d, patientRecs }))}
       />`}
 
     ${reporting && html`<${ReportModal} data=${data} onClose=${() => setReporting(false)} />`}

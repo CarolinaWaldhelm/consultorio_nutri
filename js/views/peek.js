@@ -27,9 +27,9 @@ export function PatientPeek({ event, onClose }) {
   if (d) {
     const last = d.last;
     const a = last?.anamnesis || {};
-    // Primeira consulta: os objetivos que ela relatou. Retorno: o resumo do mês.
+    // Primeira consulta: o resumo geral. Retorno: o resumo do mês.
     const story = last && (last.type === 'inicial'
-      ? { label: 'Objetivos da consulta', text: a.objetivos?.trim() }
+      ? { label: 'Resumo geral', text: a.objetivos?.trim() }
       : { label: 'Resumo do mês', text: a.resumo_mes?.trim() });
     const stats = responseStats(d.sends);
     const none = html`<span class="muted">—</span>`;

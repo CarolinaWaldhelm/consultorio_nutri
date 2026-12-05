@@ -9,7 +9,7 @@ const PANEL = {
   recomendacao: { title: '💬 Recomendações', hint: 'Ligue as que valem para este paciente: elas vão para o relatório em PDF.', empty: 'Nenhuma recomendação ainda. Crie em', link: '#/recomendacoes', linkText: 'Recomendações', one: 'ligada', many: 'ligadas', copyKind: 'recomendacoes' },
   combinado: { title: '🤝 Combinados', hint: 'Ligue os que valem para este paciente: entram nos Combinados do PDF.', empty: 'Nenhum combinado pronto ainda. Crie em', link: '#/combinados', linkText: 'Combinados', one: 'ligado', many: 'ligados', copyKind: 'recomendacoes' },
 };
-export function PatientRecs({ patientId, patientName = '', recs, selected, onChange, kind = 'recomendacao' }) {
+export function PatientRecs({ patientId, patientName = '', recs, selected, onChange, kind = 'recomendacao', embedded = false }) {
   const P = PANEL[kind];
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(null);
@@ -48,9 +48,9 @@ export function PatientRecs({ patientId, patientName = '', recs, selected, onCha
 
   const count = recs.filter((r) => on.has(r.id)).length;
   return html`
-    <section class="card prec">
-      <h2 class="card-title">${P.title}</h2>
-      <p class="muted small" style="margin:0 0 8px">${P.hint}</p>
+    <section class=${embedded ? 'prec prec-embedded' : 'card prec'}>
+      ${!embedded && html`<h2 class="card-title">${P.title}</h2>
+      <p class="muted small" style="margin:0 0 8px">${P.hint}</p>`}
       ${recs.length === 0
         ? html`<p class="muted small">${P.empty} <a href=${P.link}>${P.linkText}</a>.</p>`
         : html`

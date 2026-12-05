@@ -974,3 +974,8 @@ no `extensao-nutrium/README.md`):
   pedido de exames…): sem chave Ativa/Inativa, não vão para a ficha nem para o PDF; só copiar/editar/apagar.
   Recomendações e Combinados continuam com a chave e vão para a ficha e o PDF. No editor, o campo **"Onde fica"** move
   um texto entre Recomendações, Combinados, Textos prontos e Condutas.
+- **Painel de anotações** (05/12/2026): na primeira consulta, o campo "Objetivos da consulta" passou a se chamar
+  **"Resumo geral"** (mesma chave `objetivos`; também na janelinha do calendário). Os **combinados prontos** saíram da
+  lateral da ficha e ficam **dentro do campo "Combinados / Conduta"** do painel: as chaves para ligar os que valem para
+  o paciente (a seleção continua por paciente) e, embaixo, a caixa **"Extras"** (texto livre com formatação e imagens).
+  No PDF sai tudo junto como um texto só.
