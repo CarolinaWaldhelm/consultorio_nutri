@@ -4,6 +4,7 @@ import { supabase, run } from '../lib/db.js';
 import { OBJECTIVES, fmtDate } from '../lib/util.js';
 import { AutoText, ErrorBox } from './common.js';
 import { PatientRecs } from './patientrecs.js';
+import { ExamRequestBlock } from './examreq.js';
 
 export const FIELDS = {
   inicial: [
@@ -16,10 +17,11 @@ export const FIELDS = {
     ['atividade_fisica', 'Atividade física', 'Tipo, dias por semana e duração. É a base do fator de atividade no motor de cálculos.'],
     ['doencas', 'Doenças diagnosticadas'],
     ['medicacoes', 'Medicações de uso contínuo'],
+    ['exames_obs', 'Observações sobre exames'],
+    ['@exames'],
     ['mal_aceitos', 'Alimentos mal aceitos'],
     ['favoritos', 'Alimentos favoritos'],
     ['alergias', 'Alergias e intolerâncias'],
-    ['exames_obs', 'Observações sobre exames iniciais'],
     ['relato_alimentar', 'Relato alimentar', 'Rotina alimentar: refeições, horários, o que costuma comer e beber.'],
     ['combinados', 'Combinados / Conduta', 'O que foi alinhado com o paciente: metas, orientações.'],
   ],
@@ -29,6 +31,7 @@ export const FIELDS = {
     ['sono', 'Relato de sono'],
     ['atividade_fisica', 'Relato de atividade física', 'Sempre preencher: o motor de cálculos usa o relato mais recente.'],
     ['@objetivo'],
+    ['@exames'],
     ['adesao_plano', 'Adesão ao plano do último mês', 'O que o paciente conseguiu seguir, as dificuldades e o balanço do mês em relação à conduta combinada.'],
     ['combinados', 'Combinados / Conduta', 'O que foi alinhado com o paciente: metas, orientações.'],
   ],
@@ -47,7 +50,7 @@ export function ObjectivePicker({ value, onChange }) {
     </div>`;
 }
 
-export function AnamnesisDrawer({ consultation, patientName, otherDates, onSaved, onDeleted, onClose, onNew, onCopyDay, patientId, combos = [], patientRecs = [], onPatientRecs = () => {} }) {
+export function AnamnesisDrawer({ consultation, patientName, otherDates, onSaved, onDeleted, onClose, onNew, onCopyDay, patientId, combos = [], patientRecs = [], onPatientRecs = () => {}, patient = null, lastExamBefore = () => null }) {
   const [c, setC] = useState(consultation);
   const [status, setStatus] = useState('saved'); // saved | dirty | saving | error
   const [savedAt, setSavedAt] = useState(null);
@@ -171,6 +174,8 @@ export function AnamnesisDrawer({ consultation, patientName, otherDates, onSaved
         <${ErrorBox} error=${error} />
         ${FIELDS[c.type].map(([k, label, hint]) => k === '@objetivo'
           ? html`<${ObjectivePicker} value=${c.objective} onChange=${(v) => change({ objective: v })} />`
+          : k === '@exames'
+          ? html`<${ExamRequestBlock} consultation=${c} patient=${patient || { name: patientName }} previous=${lastExamBefore(c)} onChange=${setField('pedido_exames')} />`
           : k === 'combinados'
             ? html`
               <div class="field">

@@ -979,3 +979,11 @@ no `extensao-nutrium/README.md`):
   lateral da ficha e ficam **dentro do campo "Combinados / Conduta"** do painel: as chaves para ligar os que valem para
   o paciente (a seleção continua por paciente) e, embaixo, a caixa **"Extras"** (texto livre com formatação e imagens).
   No PDF sai tudo junto como um texto só.
+- **Pedido de exames** (05/12/2026): na primeira consulta, "Observações sobre exames" (antes "…exames iniciais") fica
+  logo depois de "Medicações de uso contínuo", seguido do bloco **🧪 Pedido de exames**; nos retornos, o bloco fica antes
+  de "Adesão ao plano". O botão **"Novo pedido de exames"** usa o texto pronto com "exame" no título (aba Textos
+  prontos primeiro; se houver mais de um, escolhe-se na lista) e abre a impressão de uma **folha separada** (salvar
+  como PDF): cabeçalho com logo, "Pedido de exames", nome do paciente, data, o texto formatado e, no final, linha de
+  **assinatura** com nome, profissão · CRN e contato. O pedido fica anotado na consulta
+  (`anamnesis.pedido_exames = { at, title, textId }`) com **🖨️ Imprimir de novo** e **Desfazer**. O bloco mostra a
+  data do **último pedido** feito em outra consulta ("há N dias"). Sem mudança no banco.
