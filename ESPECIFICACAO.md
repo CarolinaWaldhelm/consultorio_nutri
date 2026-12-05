@@ -969,7 +969,7 @@ no `extensao-nutrium/README.md`):
   com `kind = 'combinado'`), com título, categoria, busca, texto formatado/imagens e chave **Ativa/Inativa**. Na lateral
   esquerda da ficha, abaixo de Recomendações, o quadro **🤝 Combinados** lista os ativos com uma chave por paciente
   (mesma tabela `patient_recommendations`). No PDF, a seção **Combinados** junta o texto da última consulta e os
-  combinados ligados (cada um com o título como subtítulo); a opção da janela do PDF vale para os dois.
+  combinados ligados (só o texto, sem o título, emendados com uma quebra de linha, como um texto único); a opção da janela do PDF vale para os dois.
 - **Textos prontos** (05/12/2026): aba própria no menu (`kind = 'texto'`) para os textos colados à mão (boas-vindas,
   pedido de exames…): sem chave Ativa/Inativa, não vão para a ficha nem para o PDF; só copiar/editar/apagar.
   Recomendações e Combinados continuam com a chave e vão para a ficha e o PDF. No editor, o campo **"Onde fica"** move

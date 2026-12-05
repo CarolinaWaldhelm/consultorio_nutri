@@ -142,10 +142,11 @@ function Report({ data, parts, message, brand, images = new Map() }) {
   }
   // Combinados da última consulta (campo "Combinados / Conduta" da anamnese).
   const lastCombo = [...(data.consultations || [])].sort((a, b) => b.date.localeCompare(a.date)).find((c) => c.anamnesis?.combinados?.trim());
-  // + combinados prontos ligados para este paciente na lateral da ficha (cada um com o título como subtítulo).
+  // + combinados prontos ligados para este paciente na lateral da ficha: só o texto (sem o título), emendados com uma
+  // quebra de linha, como se fosse um texto único.
   const chosenCombos = (data.combos || []).filter((r) => (data.patientRecs || []).some((x) => x.recommendation_id === r.id))
     .sort((a, b) => (a.category || '~').localeCompare(b.category || '~') || a.title.localeCompare(b.title));
-  const comboText = [lastCombo?.anamnesis.combinados.trim(), ...chosenCombos.map((r) => `## ${r.title}\n${r.body.trim()}`)].filter(Boolean).join('\n\n');
+  const comboText = [lastCombo?.anamnesis.combinados.trim(), ...chosenCombos.map((r) => r.body.trim())].filter(Boolean).join('\n');
   if (parts.combinados && comboText) {
     add('h-combo', h2(C.olive, 'Combinados'), { keepNext: true });
     // Um bloco por linha: o que não couber continua na folha seguinte (em vez de pular o texto inteiro).
