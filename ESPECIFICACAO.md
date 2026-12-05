@@ -965,3 +965,8 @@ no `extensao-nutrium/README.md`):
   (Automático · Pequena 30% · Média 50% · Grande 75% · Largura toda) e **posição** (⬅ esquerda · ↔ centro · ➡ direita).
   A escolha fica na própria marca: `[imagem:ID|50%|centro]`. PDF e tela de Recomendações respeitam (a largura é da
   área do texto; altura proporcional, com limite para não passar da folha).
+- **Combinados prontos** (05/12/2026, igual às Recomendações): aba **Combinados** no menu (tabela `recommendations`
+  com `kind = 'combinado'`), com título, categoria, busca, texto formatado/imagens e chave **Ativa/Inativa**. Na lateral
+  esquerda da ficha, abaixo de Recomendações, o quadro **🤝 Combinados** lista os ativos com uma chave por paciente
+  (mesma tabela `patient_recommendations`). No PDF, a seção **Combinados** junta o texto da última consulta e os
+  combinados ligados (cada um com o título como subtítulo); a opção da janela do PDF vale para os dois.

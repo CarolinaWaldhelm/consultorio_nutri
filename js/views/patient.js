@@ -27,7 +27,7 @@ export function PatientPage({ id }) {
 
   async function load() {
     try {
-      const [patient, consultations, appointments, measurements, calculations, settingsRows, responses, sends, questionnaires, labExams, labResults, recs, patientRecs] = await Promise.all([
+      const [patient, consultations, appointments, measurements, calculations, settingsRows, responses, sends, questionnaires, labExams, labResults, recsAll, patientRecs] = await Promise.all([
         run(supabase.from('patients').select('*').eq('id', id).single()),
         run(supabase.from('consultations').select('*').eq('patient_id', id).order('date', { ascending: false }).order('created_at', { ascending: false })),
         run(supabase.from('nutrium_appointments').select('*').eq('patient_id', id).order('date', { ascending: false })),
@@ -39,11 +39,14 @@ export function PatientPage({ id }) {
         run(supabase.from('questionnaires').select('*')),
         run(supabase.from('lab_exams').select('*').eq('patient_id', id).order('date', { ascending: false })),
         run(supabase.from('lab_results').select('*').eq('patient_id', id).order('date', { ascending: false })),
-        run(supabase.from('recommendations').select('*').eq('kind', 'recomendacao').order('title')).catch(() => []),
+        run(supabase.from('recommendations').select('*').in('kind', ['recomendacao', 'combinado']).order('title')).catch(() => []),
         run(supabase.from('patient_recommendations').select('*').eq('patient_id', id)).catch(() => []),
       ]);
       const settings = Object.fromEntries(settingsRows.map((r) => [r.key, r.value]));
-      setData({ patient, consultations, appointments, measurements, calculations, settings, responses, sends, questionnaires, labExams, labResults, recs, patientRecs });
+      // Recomendações e combinados prontos vêm da mesma tabela (kind); a ligação com o paciente também é a mesma.
+      const recs = recsAll.filter((r) => (r.kind || 'recomendacao') === 'recomendacao');
+      const combos = recsAll.filter((r) => r.kind === 'combinado');
+      setData({ patient, consultations, appointments, measurements, calculations, settings, responses, sends, questionnaires, labExams, labResults, recs, combos, patientRecs });
     } catch (err) {
       setError(err);
     }
@@ -110,6 +113,8 @@ export function PatientPage({ id }) {
     <div class="patient-layout">
     <aside class="patient-side">
       <${PatientRecs} patientId=${id} patientName=${patient.name} recs=${data.recs || []} selected=${data.patientRecs || []}
+        onChange=${(patientRecs) => setData((d) => ({ ...d, patientRecs }))} />
+      <${PatientRecs} kind="combinado" patientId=${id} patientName=${patient.name} recs=${data.combos || []} selected=${data.patientRecs || []}
         onChange=${(patientRecs) => setData((d) => ({ ...d, patientRecs }))} />
     </aside>
     <div class="patient-main">

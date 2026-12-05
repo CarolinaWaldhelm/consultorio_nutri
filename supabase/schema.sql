@@ -207,7 +207,8 @@ create table if not exists public.recommendations (
 -- 'recomendacao' (texto para o paciente) ou 'conduta' (anotação dela: doses de suplementação etc.)
 alter table public.recommendations add column if not exists kind text not null default 'recomendacao';
 alter table public.recommendations drop constraint if exists recommendations_kind_check;
-alter table public.recommendations add constraint recommendations_kind_check check (kind in ('recomendacao', 'conduta'));
+-- 'combinado': combinados prontos (selecionados por paciente na ficha, entram nos Combinados do PDF)
+alter table public.recommendations add constraint recommendations_kind_check check (kind in ('recomendacao', 'conduta', 'combinado'));
 
 -- Recomendação disponível para escolher na ficha do paciente (botão Ativa / Inativa na aba Recomendações)
 alter table public.recommendations add column if not exists active boolean not null default true;

@@ -15,6 +15,13 @@ const KINDS = {
     titlePh: 'Ex.: Creatina — como usar', catPh: 'Ex.: Suplementos', bodyLabel: 'Texto que vai para o paciente',
     bodyPh: 'Escreva aqui exatamente o que você quer mandar.',
   },
+  combinado: {
+    title: 'Combinados', one: 'combinado', newLabel: '+ Novo combinado',
+    search: '🔍 Buscar (ex.: hidratação, lanche, treino…)',
+    empty: 'Salve os combinados que você sempre usa (hidratação, lanches, treino…). Os ativos aparecem na lateral da ficha para ligar em cada paciente, e os ligados entram nos Combinados do relatório em PDF.',
+    titlePh: 'Ex.: Hidratação', catPh: 'Ex.: Rotina', bodyLabel: 'Texto do combinado (vai para o PDF)',
+    bodyPh: 'Ex.: - Beber **2 litros** de água por dia…',
+  },
   conduta: {
     title: 'Condutas', one: 'conduta', newLabel: '+ Nova conduta',
     search: '🔍 Buscar (ex.: vitamina D, ferro, magnésio…)',
@@ -76,7 +83,7 @@ export function RecommendationsPage({ kind = 'recomendacao' }) {
       <button class="btn btn-primary" onClick=${() => setEditing({})}>${K.newLabel}</button>
     </div>
     <${ErrorBox} error=${error} />
-    ${kind === 'recomendacao' && items && items.length > 0 && !('active' in items[0]) && html`<div class="alert">⚠️ ${SCHEMA_MSG}</div>`}
+    ${kind !== 'conduta' && items && items.length > 0 && !('active' in items[0]) && html`<div class="alert">⚠️ ${SCHEMA_MSG}</div>`}
     <section class="card rec-toolbar">
       <input type="search" class="rec-search" placeholder=${K.search} value=${q} onInput=${(e) => setQ(e.target.value)} aria-label=${'Buscar ' + K.one} />
       ${categories.length > 0 && html`
@@ -101,7 +108,7 @@ export function RecommendationsPage({ kind = 'recomendacao' }) {
           const newCat = i === 0 || (shown[i - 1].category || '') !== (r.category || '');
           return html`
             ${newCat && html`<div class="rec-cat-head">${r.category || 'Sem categoria'}</div>`}
-            <div class=${'rec-row' + (isOpen ? ' open' : '') + (kind === 'recomendacao' && r.active === false ? ' inactive' : '')} key=${r.id}>
+            <div class=${'rec-row' + (isOpen ? ' open' : '') + (kind !== 'conduta' && r.active === false ? ' inactive' : '')} key=${r.id}>
               <div class="rec-row-main">
                 <button class="rec-row-title" onClick=${() => setOpen({ ...open, [r.id]: !isOpen })} aria-expanded=${!!isOpen}>
                   <span class="muted">${isOpen ? '▾' : '▸'}</span> ${r.title}
@@ -110,7 +117,7 @@ export function RecommendationsPage({ kind = 'recomendacao' }) {
                 ${isOpen && html`<div class="rec-body"><${RichText} text=${r.body} /></div>`}
               </div>
               <span class="row-actions rec-row-actions">
-                ${kind === 'recomendacao' && html`<label class=${'rec-switch' + (r.active === false ? ' off' : '')}
+                ${kind !== 'conduta' && html`<label class=${'rec-switch' + (r.active === false ? ' off' : '')}
                   title=${r.active === false ? 'Inativa: não aparece para escolher na ficha do paciente.' : 'Ativa: aparece para escolher na ficha do paciente.'}>
                   <input type="checkbox" class="switch" checked=${r.active !== false} onChange=${() => toggleActive(r)} />
                   <span>${r.active === false ? 'Inativa' : 'Ativa'}</span>

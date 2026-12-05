@@ -142,17 +142,21 @@ function Report({ data, parts, message, brand, images = new Map() }) {
   }
   // Combinados da última consulta (campo "Combinados / Conduta" da anamnese).
   const lastCombo = [...(data.consultations || [])].sort((a, b) => b.date.localeCompare(a.date)).find((c) => c.anamnesis?.combinados?.trim());
-  if (parts.combinados && lastCombo) {
+  // + combinados prontos ligados para este paciente na lateral da ficha (cada um com o título como subtítulo).
+  const chosenCombos = (data.combos || []).filter((r) => (data.patientRecs || []).some((x) => x.recommendation_id === r.id))
+    .sort((a, b) => (a.category || '~').localeCompare(b.category || '~') || a.title.localeCompare(b.title));
+  const comboText = [lastCombo?.anamnesis.combinados.trim(), ...chosenCombos.map((r) => `## ${r.title}\n${r.body.trim()}`)].filter(Boolean).join('\n\n');
+  if (parts.combinados && comboText) {
     add('h-combo', h2(C.olive, 'Combinados'), { keepNext: true });
     // Um bloco por linha: o que não couber continua na folha seguinte (em vez de pular o texto inteiro).
     // O quadro bege fecha no pé da folha e reabre no topo da próxima.
-    const lines = textLines(lastCombo.anamnesis.combinados);
+    const lines = textLines(comboText);
     lines.forEach((ln, k) => {
       const first = k === 0, lastLn = k === lines.length - 1;
       add('combo-' + k, null, {
         keepNext: ln.keep && !lastLn, cutPad: first && lastLn ? 0 : CUT, cont: !first && !ln.gap,
         render: (pageTop, pageEnd) => html`<div style=${ln.gaps > 1 && !pageTop ? `padding-top:${(ln.gaps * 1.55).toFixed(2)}em` : ''} class=${'rpt-combo' + (first ? ' first' : ' cont') + (lastLn ? ' last' : '') + (ln.gap ? ' gap' : '')
-          + (!first && pageTop ? ' cut-top' : '') + (!lastLn && pageEnd ? ' cut-bottom' : '')}>${first && html`<div class="rpt-combo-date">Consulta de ${fmtDate(lastCombo.date)}</div>`}${lineEl(ln)}</div>`,
+          + (!first && pageTop ? ' cut-top' : '') + (!lastLn && pageEnd ? ' cut-bottom' : '')}>${first && lastCombo && html`<div class="rpt-combo-date">Consulta de ${fmtDate(lastCombo.date)}</div>`}${lineEl(ln)}</div>`,
       });
     });
   }
@@ -400,7 +404,8 @@ function printReport(props) {
 }
 
 export function ReportModal({ data, onClose }) {
-  const hasCombo = (data.consultations || []).some((c) => c.anamnesis?.combinados?.trim());
+  const hasCombo = (data.consultations || []).some((c) => c.anamnesis?.combinados?.trim())
+    || (data.combos || []).some((r) => (data.patientRecs || []).some((x) => x.recommendation_id === r.id));
   const [parts, setParts] = useState({ combinados: hasCombo, body: true, labs: (data.labResults || []).length > 0, questions: (data.responses || []).length > 0 });
   const [message, setMessage] = useState('');
   const toggle = (k) => setParts({ ...parts, [k]: !parts[k] });
@@ -419,7 +424,7 @@ export function ReportModal({ data, onClose }) {
         : html`<p class="alert small">⚠️ ${!brand.report_logo && !brand.report_name ? 'Sua logo e seus dados ainda não foram salvos' : !brand.report_logo ? 'Sua logo ainda não foi salva' : 'Seu nome (rodapé) ainda não foi salvo'}.
             Vá em <a href="#/config" onClick=${onClose}>⚙️ Configurações → Relatório em PDF</a>, envie a logo, preencha os dados e clique em Salvar.</p>`)}
       <label class="checkbox-line"><input type="checkbox" checked=${parts.body} onChange=${() => toggle('body')} /> Composição corporal (peso, IMC e gráficos)</label>
-      <label class="checkbox-line"><input type="checkbox" checked=${parts.combinados} disabled=${!hasCombo} onChange=${() => toggle('combinados')} /> Combinados da última consulta${hasCombo ? '' : ' (nenhum registrado)'}</label>
+      <label class="checkbox-line"><input type="checkbox" checked=${parts.combinados} disabled=${!hasCombo} onChange=${() => toggle('combinados')} /> Combinados (da última consulta e os ligados na ficha)${hasCombo ? '' : ' (nenhum)'}</label>
       <label class="checkbox-line"><input type="checkbox" checked=${parts.questions} onChange=${() => toggle('questions')} /> Questionários semanais (uma resposta: a resposta completa; várias: gráficos e as respostas escritas de cada data)</label>
       <label class="checkbox-line"><input type="checkbox" checked=${parts.labs} onChange=${() => toggle('labs')} /> Exames laboratoriais (tabela com o último resultado e o anterior)</label>
       <label class="field" style="margin-top:12px"><span class="field-label">Mensagem para o paciente (opcional)</span>
@@ -429,7 +434,7 @@ export function ReportModal({ data, onClose }) {
         <button class="btn" onClick=${onClose}>Cancelar</button>
         <button class="btn btn-primary" disabled=${!brand} onClick=${async () => {
           // Imagens coladas nos combinados e nas recomendações: carregadas antes, para as folhas serem medidas certo.
-          const texts = [...(data.consultations || []).map((c) => c.anamnesis?.combinados || ''), ...(data.recs || []).map((r) => r.body || '')];
+          const texts = [...(data.consultations || []).map((c) => c.anamnesis?.combinados || ''), ...(data.recs || []).map((r) => r.body || ''), ...(data.combos || []).map((r) => r.body || '')];
           let images = new Map();
           try { images = await loadTextImages(texts.flatMap(imageIds)); } catch (_) { /* sem as imagens */ }
           printReport({ data, parts, message: message.trim(), brand: brand || {}, images }); onClose();

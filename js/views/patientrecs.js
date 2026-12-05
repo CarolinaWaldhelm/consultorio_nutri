@@ -5,7 +5,12 @@ import { supabase, run } from '../lib/db.js';
 import { norm } from '../lib/util.js';
 import { deliverNutrium } from '../lib/nutriumext.js';
 
-export function PatientRecs({ patientId, patientName = '', recs, selected, onChange }) {
+const PANEL = {
+  recomendacao: { title: '💬 Recomendações', hint: 'Ligue as que valem para este paciente: elas vão para o relatório em PDF.', empty: 'Nenhuma recomendação ainda. Crie em', link: '#/recomendacoes', linkText: 'Recomendações', one: 'ligada', many: 'ligadas', copyKind: 'recomendacoes' },
+  combinado: { title: '🤝 Combinados', hint: 'Ligue os que valem para este paciente: entram nos Combinados do PDF.', empty: 'Nenhum combinado pronto ainda. Crie em', link: '#/combinados', linkText: 'Combinados', one: 'ligado', many: 'ligados', copyKind: 'recomendacoes' },
+};
+export function PatientRecs({ patientId, patientName = '', recs, selected, onChange, kind = 'recomendacao' }) {
+  const P = PANEL[kind];
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
@@ -36,7 +41,7 @@ export function PatientRecs({ patientId, patientName = '', recs, selected, onCha
   }
   async function copyAll() {
     const chosen = recs.filter((r) => on.has(r.id));
-    await deliverNutrium({ name: patientName, kind: 'recomendacoes', text: chosen.map((r) => `*${r.title}*\n${r.body}`).join('\n\n') });
+    await deliverNutrium({ name: patientName, kind: P.copyKind, text: chosen.map((r) => `*${r.title}*\n${r.body}`).join('\n\n') });
     setCopied('all');
     setTimeout(() => setCopied(null), 2500);
   }
@@ -44,14 +49,14 @@ export function PatientRecs({ patientId, patientName = '', recs, selected, onCha
   const count = recs.filter((r) => on.has(r.id)).length;
   return html`
     <section class="card prec">
-      <h2 class="card-title">💬 Recomendações</h2>
-      <p class="muted small" style="margin:0 0 8px">Ligue as que valem para este paciente: elas vão para o relatório em PDF.</p>
+      <h2 class="card-title">${P.title}</h2>
+      <p class="muted small" style="margin:0 0 8px">${P.hint}</p>
       ${recs.length === 0
-        ? html`<p class="muted small">Nenhuma recomendação ainda. Crie em <a href="#/recomendacoes">Recomendações</a>.</p>`
+        ? html`<p class="muted small">${P.empty} <a href=${P.link}>${P.linkText}</a>.</p>`
         : html`
-          <input type="search" class="prec-search" placeholder="🔍 Buscar" value=${q} onInput=${(e) => setQ(e.target.value)} aria-label="Buscar recomendação" />
+          <input type="search" class="prec-search" placeholder="🔍 Buscar" value=${q} onInput=${(e) => setQ(e.target.value)} aria-label=${'Buscar ' + P.linkText.toLowerCase()} />
           <div class="prec-count small">
-            <strong>${count}</strong> ligada${count === 1 ? '' : 's'}
+            <strong>${count}</strong> ${count === 1 ? P.one : P.many}
             ${count > 0 && html`<button class="link-btn" onClick=${copyAll}>${copied === 'all' ? '✓ copiadas' : '📋 copiar ligadas'}</button>`}
           </div>
           ${error && html`<p class="alert small">${error.message || String(error)}</p>`}
