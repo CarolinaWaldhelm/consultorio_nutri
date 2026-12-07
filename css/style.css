@@ -735,3 +735,12 @@ body.drawer-open .prec-item { font-size: .82rem; }
 .exreq-preview { margin: 8px 0; } .exreq-preview summary { cursor: pointer; color: var(--muted); font-size: .85rem; }
 .exreq-item { justify-content: flex-start; text-align: left; }
 .exreq-item input[type=checkbox] { width: auto; flex: none; margin: 0; }
+.exreq-gbox { break-inside: avoid; margin-bottom: 6px; }
+.exreq-group { display: flex; align-items: center; gap: 6px; font-weight: 700; margin: 4px 0 2px; cursor: pointer; }
+.exreq-group input[type=checkbox] { width: auto; flex: none; margin: 0; }
+.exreq-item.in-group { padding-left: 20px; }
+.exreq-cols { column-count: 2; column-gap: 12mm; margin: 4px 0 8px; }
+.exreq-cols .rt > p { break-after: avoid; break-inside: avoid; }
+.exreq-cols .rt > ul { break-before: avoid; margin-bottom: 6px; }
+.exreq-cols .rt li { break-inside: avoid; }
+.exreq-g { break-inside: avoid; margin-bottom: 10px; }

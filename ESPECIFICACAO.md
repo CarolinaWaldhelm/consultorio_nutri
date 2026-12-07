@@ -995,3 +995,9 @@ no `extensao-nutrium/README.md`):
   aparecem como grupos e as demais linhas (título, orientações) ficam fixas; caixa **"Exames extras"** (um por linha,
   entram na lista logo depois do último exame); "Ver como fica a folha". O texto ajustado fica salvo na consulta
   (`pedido_exames.text`) e é o que o "Imprimir de novo" usa; o padrão em Textos prontos não muda.
+- **Pedido de exames com grupos** (07/12/2026): no texto padrão, uma linha que termina em ":" (ex.: "Vitaminas:") seguida
+  de exames em tópicos vira **grupo**, com caixinha geral (marca/desmarca todos; fica "parcial" quando só alguns); grupo
+  sem nenhum exame marcado sai da folha. A linha **"Indicação clínica:"** vira campo editável na janela (padrão
+  "Avaliação e acompanhamento nutricional"). Os extras entram num grupo **"Outros:"** logo depois do último exame. Na
+  folha, nomes dos grupos em negrito e a lista de exames em **duas colunas** (cada grupo inteiro numa coluna), para
+  caber numa página com a assinatura.

@@ -31,7 +31,24 @@ function ExamSheet({ brand, patient, text, date }) {
           <div class="rpt-meta">Data: ${fmtDate(date)}</div>
         </div>
       </header>
-      <div class="exreq-body"><${RichText} text=${text} /></div>
+      ${(() => {
+        // A lista de exames (do primeiro grupo ao último exame) vai em duas colunas: cabe numa folha só.
+        const lines = String(text || '').split('\n');
+        const parsed = parseExamText(text);
+        const first = parsed.find((x) => x.kind === 'group' || x.kind === 'item');
+        const last = [...parsed].reverse().find((x) => x.kind === 'item');
+        if (!first || !last) return html`<div class="exreq-body"><${RichText} text=${text} /></div>`;
+        return html`<div class="exreq-body">
+          <${RichText} text=${lines.slice(0, first.i).join('\n')} />
+          <div class="exreq-cols">${(() => {
+            // Cada grupo (nome + exames) num bloco só, para não ficar dividido entre as colunas.
+            const starts = parsed.filter((x) => x.i >= first.i && x.i <= last.i && x.kind === 'group').map((x) => x.i);
+            const cuts = [first.i, ...starts.filter((i) => i > first.i), last.i + 1];
+            return cuts.slice(0, -1).map((a, k) => html`<div class="exreq-g"><${RichText} text=${lines.slice(a, cuts[k + 1]).join('\n').trim()} /></div>`);
+          })()}</div>
+          <${RichText} text=${lines.slice(last.i + 1).join('\n')} />
+        </div>`;
+      })()}
       <div class="exreq-sign">
         <div class="exreq-line"></div>
         <div class="exreq-sign-name">${brand.report_name || 'Assinatura'}</div>
@@ -121,50 +138,96 @@ export function ExamRequestBlock({ consultation, patient, previous, onChange }) 
 }
 
 /**
- * Janela do pedido: cada tópico do pedido padrão vira uma caixinha (todas marcadas); as outras linhas (títulos,
- * orientações) ficam fixas; "Exames extras" entram na lista logo depois do último exame.
+ * Lê o pedido padrão: exames (tópicos), grupos (linha que termina em ":" — ou um subtítulo — seguida de exames) e a
+ * linha "Indicação clínica:". Devolve [{ i, kind: 'item'|'group'|'indic'|'fixed'|'blank', text, group }].
  */
-export function buildExamText(base, checked, extras) {
+const INDIC = /^\s*\**\s*indica[çc][ãa]o cl[íi]nica\s*\**\s*:\s*\**\s*(.*)$/i;
+export const DEFAULT_INDICATION = 'Avaliação e acompanhamento nutricional';
+export function parseExamText(base) {
   const lines = String(base || '').split('\n');
+  const nextFilled = (i) => { for (let j = i + 1; j < lines.length; j++) if (lines[j].trim()) return lines[j]; return ''; };
+  let group = null;
+  return lines.map((l, i) => {
+    const t = lineType(l);
+    if (!l.trim()) return { i, kind: 'blank', text: '' };
+    if (INDIC.test(l)) { group = null; return { i, kind: 'indic', text: INDIC.exec(l)[1].replace(/\*\*/g, '').trim() }; }
+    if (t.type === 'li') return { i, kind: 'item', text: t.text.replace(/\*\*/g, ''), group };
+    const isHead = (/:\s*\**\s*$/.test(l) || t.type[0] === 'h') && lineType(nextFilled(i)).type === 'li';
+    if (isHead) { group = i; return { i, kind: 'group', text: t.text.replace(/\*\*/g, '').replace(/:\s*$/, '') }; }
+    group = null;
+    return { i, kind: 'fixed', text: l };
+  });
+}
+
+/**
+ * Monta o texto final: tira os exames desmarcados (e o grupo que ficar vazio), troca a indicação clínica pelo texto
+ * digitado e põe os extras num grupo "Outros:" logo depois do último exame.
+ */
+export function buildExamText(base, checked, extras, indication = DEFAULT_INDICATION) {
+  const lines = String(base || '').split('\n');
+  const parsed = parseExamText(base);
   const extraLines = String(extras || '').split('\n').map((l) => l.trim()).filter(Boolean)
     .map((l) => (lineType(l).type === 'li' ? l : `- ${l}`));
-  let lastLi = -1;
-  lines.forEach((l, i) => { if (lineType(l).type === 'li') lastLi = i; });
+  const groupOn = (g) => parsed.some((x) => x.kind === 'item' && x.group === g && checked[x.i]);
+  let lastItem = -1;
+  parsed.forEach((x) => { if (x.kind === 'item') lastItem = x.i; });
   const out = [];
-  lines.forEach((l, i) => {
-    if (lineType(l).type === 'li' && !checked[i]) return;
-    out.push(l);
-    if (i === lastLi) out.push(...extraLines);
+  parsed.forEach((x) => {
+    const l = lines[x.i];
+    if (x.kind === 'indic') out.push(`**Indicação clínica:** ${String(indication || '').trim() || DEFAULT_INDICATION}`);
+    else if (x.kind === 'item') { if (checked[x.i]) out.push(l); }
+    else if (x.kind === 'group') { if (groupOn(x.i)) out.push(lineType(l).type[0] === 'h' || /\*\*/.test(l) ? l : `**${l.trim()}**`); } // nome do grupo em negrito
+    else out.push(l);
+    if (x.i === lastItem && extraLines.length) out.push('', '**Outros:**', ...extraLines);
   });
-  if (lastLi < 0 && extraLines.length) out.push('', ...extraLines);
-  return out.join('\n');
+  if (lastItem < 0 && extraLines.length) out.push('', '**Outros:**', ...extraLines);
+  // Grupos que sumiram deixam linhas em branco seguidas: fica no máximo uma.
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 function ExamPicker({ patient, text, onClose, onDone }) {
-  const lines = String(text || '').split('\n');
-  const [checked, setChecked] = useState(() => Object.fromEntries(lines.map((l, i) => [i, lineType(l).type === 'li'])));
+  const parsed = parseExamText(text);
+  const items = parsed.filter((x) => x.kind === 'item');
+  const indicLine = parsed.find((x) => x.kind === 'indic');
+  const [checked, setChecked] = useState(() => Object.fromEntries(items.map((x) => [x.i, true])));
   const [extras, setExtras] = useState('');
-  const items = lines.map((l, i) => ({ i, ...lineType(l) })).filter((x) => x.type === 'li' || x.type[0] === 'h');
-  const liIdx = items.filter((x) => x.type === 'li').map((x) => x.i);
-  const nOn = liIdx.filter((i) => checked[i]).length;
-  const setAll = (v) => setChecked((c) => ({ ...c, ...Object.fromEntries(liIdx.map((i) => [i, v])) }));
-  const final = buildExamText(text, checked, extras);
+  const startIndic = indicLine && indicLine.text && !/campo edit[áa]vel/i.test(indicLine.text) ? indicLine.text.replace(/^\(|\)$/g, '') : DEFAULT_INDICATION;
+  const [indication, setIndication] = useState(startIndic);
+  const nOn = items.filter((x) => checked[x.i]).length;
+  const setMany = (list, v) => setChecked((c) => ({ ...c, ...Object.fromEntries(list.map((x) => [x.i, v])) }));
+  const final = buildExamText(text, checked, extras, indication);
+  // Grupos (com os exames de cada um) e exames soltos, na ordem do texto.
+  const blocks = [];
+  for (const x of parsed) {
+    if (x.kind === 'group') blocks.push({ group: x, items: items.filter((y) => y.group === x.i) });
+    else if (x.kind === 'item' && x.group == null) blocks.push({ group: null, items: [x] });
+  }
+  const groupBox = (g, list) => {
+    const on = list.filter((y) => checked[y.i]).length;
+    return html`<label class="exreq-group">
+      <input type="checkbox" checked=${on === list.length} ref=${(el) => { if (el) el.indeterminate = on > 0 && on < list.length; }}
+        onChange=${() => setMany(list, on !== list.length)} /> ${g.text} <span class="muted small">(${on}/${list.length})</span></label>`;
+  };
   return html`
     <${Modal} title=${'Pedido de exames — ' + patient.name} onClose=${onClose} wide>
       <p class="muted small" style="margin-top:0">Desmarque o que este paciente não precisa e acrescente os extras. O pedido padrão (Textos prontos) não muda.</p>
-      ${liIdx.length === 0
+      ${indicLine && html`<label class="field" style="margin-bottom:8px"><span class="field-label">Indicação clínica</span>
+        <input value=${indication} onInput=${(e) => setIndication(e.target.value)} placeholder=${DEFAULT_INDICATION} /></label>`}
+      ${items.length === 0
         ? html`<p class="alert small">O pedido padrão não tem exames em tópicos. Para virar caixinhas, escreva cada exame numa linha começando com “- ” (ou use o botão “• Tópicos”) lá em Textos prontos. Por enquanto, use os extras abaixo.</p>`
-        : html`<div class="exreq-picker-head"><strong>${nOn}</strong> de ${liIdx.length} exames marcados
-            <button type="button" class="link-btn" onClick=${() => setAll(true)}>marcar todos</button>
-            <button type="button" class="link-btn" onClick=${() => setAll(false)}>desmarcar todos</button></div>
+        : html`<div class="exreq-picker-head"><strong>${nOn}</strong> de ${items.length} exames marcados
+            <button type="button" class="link-btn" onClick=${() => setMany(items, true)}>marcar todos</button>
+            <button type="button" class="link-btn" onClick=${() => setMany(items, false)}>desmarcar todos</button></div>
           <div class="exreq-picker">
-            ${items.map((x) => x.type === 'li'
-              ? html`<label class=${'exreq-item' + (checked[x.i] ? ' on' : '')}><input type="checkbox" checked=${!!checked[x.i]} onChange=${() => setChecked({ ...checked, [x.i]: !checked[x.i] })} /> ${x.text.replace(/\*\*/g, '')}</label>`
-              : html`<div class="exreq-group">${x.text.replace(/\*\*/g, '')}</div>`)}
+            ${blocks.map((b) => html`<div class="exreq-gbox">
+              ${b.group && groupBox(b.group, b.items)}
+              ${b.items.map((x) => html`<label class=${'exreq-item' + (checked[x.i] ? ' on' : '') + (b.group ? ' in-group' : '')}><input type="checkbox" checked=${!!checked[x.i]} onChange=${() => setChecked({ ...checked, [x.i]: !checked[x.i] })} /> ${x.text}</label>`)}
+            </div>`)}
           </div>`}
       <label class="field">
-        <span class="field-label">Exames extras (um por linha)</span>
-        <textarea rows="3" value=${extras} onInput=${(e) => setExtras(e.target.value)} placeholder="Ex.: Vitamina B12"></textarea>
+        <span class="field-label">Outros exames (um por linha)</span>
+        <textarea rows="3" value=${extras} onInput=${(e) => setExtras(e.target.value)} placeholder="Ex.: Vitamina B9 (ácido fólico)"></textarea>
+        <span class="field-hint">Entram na folha no grupo “Outros”, depois do último exame.</span>
       </label>
       <details class="exreq-preview"><summary>Ver como fica a folha</summary><${RichText} text=${final} /></details>
       <div class="actions">
