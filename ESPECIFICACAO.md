@@ -987,3 +987,6 @@ no `extensao-nutrium/README.md`):
   **assinatura** com nome, profissão · CRN e contato. O pedido fica anotado na consulta
   (`anamnesis.pedido_exames = { at, title, textId }`) com **🖨️ Imprimir de novo** e **Desfazer**. O bloco mostra a
   data do **último pedido** feito em outra consulta ("há N dias"). Sem mudança no banco.
+- **Botões da ficha** (07/12/2026): só **"▶ Iniciar consulta"** (abre com a data de hoje; para outra data, troca-se a
+  data no painel — consulta ainda em branco troca sem pergunta). Saíram "Registrar consulta em outra data" e "Painel de
+  anotações"; o painel abre pelo **Histórico de anamneses** ("✏️ Abrir" na linha ou "Editar no painel").

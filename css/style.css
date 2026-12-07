@@ -726,3 +726,4 @@ body.drawer-open .prec-item { font-size: .82rem; }
 .exreq-line { width: 75mm; margin: 0 auto 6px; border-top: 1px solid #6b6b6b; }
 .exreq-sign-name { font-family: Georgia, serif; font-size: 1.05rem; color: var(--rv); }
 .exreq-sign-meta { font-size: .75rem; letter-spacing: .06em; color: var(--rmuted); margin-top: 2px; }
+.history-right { display: inline-flex; align-items: center; gap: 8px; }

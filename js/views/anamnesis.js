@@ -127,7 +127,9 @@ export function AnamnesisDrawer({ consultation, patientName, otherDates, onSaved
       alert(`Já existe outra consulta registrada em ${fmtDate(value)}. Abra essa consulta pelo histórico de anamneses.`);
       return;
     }
-    if (!confirm(`Mudar a data DESTA consulta de ${fmtDate(c.date)} para ${fmtDate(value)}?\n\nPara registrar uma consulta diferente, use "➕ Outra consulta".`)) return;
+    // Consulta ainda em branco (ex.: acabou de abrir em "Iniciar consulta" para registrar outra data): troca direto.
+    const blank = !Object.values(c.anamnesis || {}).some((v) => (typeof v === 'string' ? v.trim() : v)) && !c.objective;
+    if (!blank && !confirm(`Mudar a data DESTA consulta de ${fmtDate(c.date)} para ${fmtDate(value)}?\n\nPara registrar uma consulta diferente, use "➕ Outra consulta".`)) return;
     change({ date: value });
   }
 

@@ -246,14 +246,12 @@ function Header({ patient, lastConsult, nextAppt, hasConsultations, onStart, onP
         <${NutriumProfiles} patient=${patient} onChange=${onProfiles} />
       </div>
       <div class="patient-actions">
-        <button class="btn btn-primary" onClick=${onStart}>▶ Iniciar consulta de hoje</button>
-        <button class="btn" onClick=${onPast}>➕ Registrar consulta em outra data</button>
+        <button class="btn btn-primary" title="Abre a consulta com a data de hoje; para outra data, troque a data no painel" onClick=${onStart}>▶ Iniciar consulta</button>
         ${copyDate && html`
           <button class="btn" title="Anamnese, medidas e cálculo do dia num texto só, para colar no Nutrium"
             onClick=${async () => { if (await onCopyDay(copyDate)) { setCopied(true); setTimeout(() => setCopied(false), 3000); } }}>
             ${copied ? '✓ Copiado! Cole no Nutrium' : `📋 Copiar anotações de ${copyDate === todayISO() ? 'hoje' : fmtDate(copyDate)}`}
           </button>`}
-        ${hasConsultations && html`<button class="btn" onClick=${onOpenNotes}>📋 Painel de anotações</button>`}
         <button class="btn" onClick=${onReport}>🖨️ Relatório em PDF</button>
         <button class="btn btn-ghost" onClick=${onEdit}>✏️ Editar cadastro</button>
       </div>
@@ -280,7 +278,10 @@ function History({ consultations, openId, onOpen }) {
             <li class=${'history-item' + (openId === c.id ? ' editing' : '')}>
               <div class="history-row" onClick=${() => setExpanded(isOpen ? null : c.id)}>
                 <span>${isOpen ? '▾' : '▸'} <strong>${fmtDate(c.date)}</strong> · ${TYPE_LABEL[c.type]}</span>
-                <span class="muted small">${filled.length} campo(s) preenchido(s)</span>
+                <span class="history-right">
+                  <span class="muted small">${filled.length} campo(s) preenchido(s)</span>
+                  <button class="btn btn-sm btn-ghost" title="Abrir esta consulta no painel de anotações" onClick=${(e) => { e.stopPropagation(); onOpen(c.id); }}>✏️ Abrir</button>
+                </span>
               </div>
               ${isOpen && html`
                 <div class="history-body">
