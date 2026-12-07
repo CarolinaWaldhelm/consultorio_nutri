@@ -1,12 +1,13 @@
 // Página "Lembretes de consulta": enviar lembretes (com as consultas de hoje), estatísticas e mensagem.
-import { html, useState, useEffect, useMemo } from '../lib/preact.js';
+import { html, useState, useEffect, useMemo, useRef } from '../lib/preact.js';
+import { loadChart } from './charts.js';
 import { supabase, run } from '../lib/db.js';
 import { fmtDate, todayISO, nowHM } from '../lib/util.js';
 import { loadAgenda, consultationEvents, matchEvent, hasEnded } from '../lib/agenda.js';
 import { fillApptMessage, DEFAULT_APPT_MESSAGE, DEFAULT_RETURN_MESSAGE, fillReturnMessage, DEFAULT_RECENT_RETURN_MESSAGE, RECENT_RETURN_DAYS, DEFAULT_REBOOK_MESSAGE, fillRebookMessage, DEFAULT_NOSHOW_MESSAGE, fillNoShowMessage, WAIT_FIRST_MIN, WAIT_RETURN_MIN } from '../lib/questionnaires.js';
 import { attendanceOf, missRanking, reminderOutcomes } from '../lib/appointments.js';
 import { syncSnapshot, cancelledEvents } from '../lib/snapshot.js';
-import { ErrorBox, Loading, AutoText, usePeriod } from './common.js';
+import { ErrorBox, Loading, AutoText } from './common.js';
 import { ApptRemindersTab } from './apptreminders.js';
 
 async function loadBase() {
@@ -65,78 +66,149 @@ async function loadPast(from, patients, to = null) {
 export function AppointmentsPage({ initialTab = 'enviar' }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
-  const [tab, setTab] = useState(['enviar', 'estatisticas', 'mensagem'].includes(initialTab) ? initialTab : 'enviar');
+  const [tab, setTab] = useState(initialTab === 'mensagem' ? 'mensagem' : 'enviar'); // estatísticas ficam no topo da aba Enviar
   const reload = () => loadBase().then(setData).catch(setError);
   useEffect(() => { reload(); }, []);
 
   if (error) return html`<${ErrorBox} error=${error} />`;
   if (!data) return html`<${Loading} />`;
-  const tabs = [['enviar', '📲 Enviar lembretes'], ['estatisticas', '📊 Estatísticas'], ['mensagem', '⚙️ Mensagem']];
+  const tabs = [['enviar', '📲 Enviar lembretes'], ['mensagem', '⚙️ Mensagem']];
   return html`
     <div class="page-head"><h1>Lembretes de consulta</h1></div>
     <div class="seg tabs">${tabs.map(([k, l]) => html`<button class=${tab === k ? 'on' : ''} onClick=${() => { setTab(k); reload(); }}>${l}</button>`)}</div>
-    ${tab === 'enviar' && html`<${ApptRemindersTab} data=${data} reload=${reload} />`}
-    ${tab === 'estatisticas' && html`<${StatsTab} data=${data} />`}
+    ${tab === 'enviar' && html`<${StatsTab} data=${data} /><${ApptRemindersTab} data=${data} reload=${reload} />`}
     ${tab === 'mensagem' && html`<${MessageTab} data=${data} reload=${reload} />`}`;
 }
 
 // ---------------------------------------------------------------- Estatísticas
 
+const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const monthLabel = (ym) => { const [y, m] = ym.split('-').map(Number); return `${MONTHS[m - 1][0].toUpperCase()}${MONTHS[m - 1].slice(1)} de ${y}`; };
+const lastDay = (ym) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
+// Cores validadas (dataviz): verde = confirmaram, âmbar = não confirmaram; tom escuro = veio, claro = não veio.
+const PIE = { cc: '#1a7f4e', cm: '#4fb380', sc: '#a8660a', sm: '#d99a2b' };
+
+/** Pizza em dois anéis: dentro, confirmaram × não confirmaram; fora, quem veio e quem não veio em cada grupo. */
+function ConfirmPie({ st }) {
+  const canvas = useRef(null);
+  useEffect(() => {
+    let chart = null, alive = true;
+    loadChart().then((Chart) => {
+      if (!alive || !canvas.current) return;
+      const c = st.confirmed, s = st.silent;
+      const outer = [c.came, c.missed, s.came, s.missed];
+      const names = ['Confirmou e veio', 'Confirmou e não veio', 'Não confirmou e veio', 'Não confirmou e não veio'];
+      const total = outer.reduce((a, b) => a + b, 0);
+      chart = new Chart(canvas.current, {
+        type: 'doughnut',
+        data: {
+          labels: names,
+          datasets: [
+            { data: outer, backgroundColor: [PIE.cc, PIE.cm, PIE.sc, PIE.sm], borderColor: '#fff', borderWidth: 2, weight: 1.3 },
+            { data: [c.came + c.missed, s.came + s.missed], backgroundColor: [PIE.cc, PIE.sc], borderColor: '#fff', borderWidth: 2, weight: 1 },
+          ],
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, animation: false, cutout: '28%',
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#1f2a24', displayColors: false,
+              callbacks: {
+                title: () => '',
+                label: (it) => {
+                  const lbl = it.datasetIndex === 0 ? names[it.dataIndex] : ['Confirmaram', 'Não confirmaram'][it.dataIndex];
+                  return `${lbl}: ${it.raw} (${total ? Math.round((it.raw / total) * 100) : 0}%)`;
+                },
+              },
+            },
+          },
+        },
+      });
+    });
+    return () => { alive = false; chart?.destroy(); };
+  }, [st]);
+  return html`<div class="pie-box"><canvas ref=${canvas} role="img" aria-label="Pizza: confirmaram e não confirmaram, e quem veio em cada grupo"></canvas></div>`;
+}
+
 function StatsTab({ data }) {
   const today = todayISO();
+  const thisMonth = today.slice(0, 7);
   const [first, setFirst] = useState(undefined); // data do primeiro lembrete enviado
   useEffect(() => {
     run(supabase.from('appointment_reminders').select('event_date').order('event_date').limit(1))
       .then((r) => setFirst(r[0]?.event_date || null)).catch(() => setFirst(null));
   }, []);
-  const [range, picker, pkey] = usePeriod(first || today, today);
+  // Estatística do mês (zera na virada do mês); dá para ver os meses anteriores.
+  const [ym, setYm] = useState(thisMonth);
+  const firstYm = (first || today).slice(0, 7);
+  const shift = (n) => { const [y, m] = ym.split('-').map(Number); const v = new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); if (v >= firstYm && v <= thisMonth) setYm(v); };
   const [past, setPast] = useState(null);
-  // As estatísticas contam só consultas que receberam lembrete, a partir do primeiro lembrete enviado.
+  // Só as consultas que receberam lembrete, a partir do primeiro lembrete enviado.
   useEffect(() => {
     if (first === undefined) return;
     setPast(null);
     if (!first) { setPast({ items: [] }); return; }
-    const from = [range.from || first, first].sort().pop();
-    loadPast(from, data.patients, range.to).then(setPast).catch(() => setPast({ items: [] }));
-  }, [first, pkey]);
+    const from = [`${ym}-01`, first].sort().pop();
+    const to = [lastDay(ym), today].sort()[0];
+    if (from > to) { setPast({ items: [] }); return; }
+    loadPast(from, data.patients, to).then(setPast).catch(() => setPast({ items: [] }));
+  }, [first, ym]);
   const items = useMemo(() => (past ? past.items.filter((i) => i.patient && i.reminder) : []), [past]);
   const st = useMemo(() => reminderOutcomes(items), [items]);
   const ranking = useMemo(() => missRanking(items), [items]);
   const p = (v) => (v == null ? '–' : `${v}%`);
   const Row = (label, n, rate, note, tone) => html`
     <tr><td>${label}</td><td class=${'num strong ' + (tone ? 'tone-' + tone : '')}>${n}</td><td class="num">${p(rate)}</td><td class="muted small hide-sm">${note}</td></tr>`;
+  const known = st.confirmed.came + st.confirmed.missed + st.silent.came + st.silent.missed;
+  const pc = (n) => (known ? `${Math.round((n / known) * 100)}%` : '–');
+  const Leg = (color, label, n, ofGroup) => html`<li><i style=${'background:' + color}></i><span>${label}</span><strong>${n}</strong><span class="muted small">${ofGroup}</span></li>`;
 
   return html`
     <section class="card">
       <div class="card-title-row">
         <h2 class="card-title">📊 Confirmação e comparecimento</h2>
-        ${picker}
+        <div class="month-pick">
+          <button class="btn btn-sm btn-ghost" aria-label="Mês anterior" disabled=${ym <= firstYm} onClick=${() => shift(-1)}>‹</button>
+          <strong>${monthLabel(ym)}</strong>
+          <button class="btn btn-sm btn-ghost" aria-label="Mês seguinte" disabled=${ym >= thisMonth} onClick=${() => shift(1)}>›</button>
+          <input type="month" min=${firstYm} max=${thisMonth} value=${ym} onChange=${(e) => e.target.value && setYm(e.target.value)} aria-label="Escolher o mês" />
+        </div>
       </div>
-      ${first && html`<p class="muted small" style="margin-top:0">Só as consultas que receberam lembrete, desde o primeiro lembrete (${fmtDate(first)}).</p>`}
-      ${!past ? html`<${Loading} />` : st.total === 0 ? html`<p class="muted">Nenhuma consulta com lembrete neste período.</p>` : html`
-        <table class="table stats-table">
-          <thead><tr><th>Situação</th><th class="num">Consultas</th><th class="num">%</th><th class="hide-sm">Como conta</th></tr></thead>
-          <tbody>
-            <tr class="group-row"><td colspan="4">✅ Confirmaram <span class="muted small">(${st.confirmed.n})</span></td></tr>
-            ${Row('Confirmou e veio', st.confirmed.came, st.confirmed.cameRate, 'dos que confirmaram', 'good')}
-            ${Row('Confirmou e faltou', st.confirmed.missed, st.confirmed.missedRate, 'inclui quem desmarcou depois de confirmar', 'bad')}
-            <tr class="group-row"><td colspan="4">⏳ Não responderam ao lembrete <span class="muted small">(${st.silent.n})</span></td></tr>
-            ${Row('Não respondeu e veio', st.silent.came, st.silent.cameRate, 'dos que não responderam', 'good')}
-            ${Row('Não respondeu e faltou', st.silent.missed, st.silent.missedRate, 'dos que não responderam', 'bad')}
-            <tr class="group-row"><td colspan="4">Desmarcações e faltas <span class="muted small">(de ${st.total} consulta(s) com lembrete)</span></td></tr>
-            ${Row('⚡ Desmarcou em cima da hora', st.lastMinute, st.lastMinuteRate, 'cancelou no dia da consulta ou depois de confirmar', '')}
-            ${Row('✖ Falta sem aviso', st.noShow, st.noShowRate, 'não avisou, não pediu para remarcar, não apareceu', 'bad')}
-          </tbody>
-        </table>
-        ${st.pending > 0 && html`<p class="muted small">${st.pending} consulta(s) ficaram sem “Veio / Faltou” marcado e estão fora das porcentagens.</p>`}
-        ${ranking.length > 0 && html`
-          <h3 class="calc-step">Quem mais falta</h3>
-          <p class="muted small" style="margin-top:0">Inclui quem confirmou e depois desmarcou.</p>
-          <table class="table">
-            <thead><tr><th>Paciente</th><th class="num">Faltas</th><th class="num">Consultas</th></tr></thead>
-            <tbody>${ranking.slice(0, 15).map((r) => html`
-              <tr><td><a href=${'#/paciente/' + r.patient.id}>${r.patient.name}</a></td><td class="num"><span class="rate rate-low">${r.missed}</span></td><td class="num">${r.total}</td></tr>`)}</tbody>
-          </table>`}`}
+      ${!past ? html`<${Loading} />` : known === 0 ? html`<p class="muted">Nenhuma consulta com lembrete e comparecimento marcado em ${monthLabel(ym).toLowerCase()}.</p>` : html`
+        <div class="pie-row">
+          <${ConfirmPie} st=${st} />
+          <div class="pie-legend">
+            <div class="pie-group"><strong>✅ Confirmaram</strong> <span class="muted small">${st.confirmed.came + st.confirmed.missed} · ${pc(st.confirmed.came + st.confirmed.missed)}</span></div>
+            <ul>
+              ${Leg(PIE.cc, 'Confirmaram e vieram', st.confirmed.came, p(st.confirmed.cameRate) + ' do grupo')}
+              ${Leg(PIE.cm, 'Confirmaram e não vieram', st.confirmed.missed, p(st.confirmed.missedRate) + ' do grupo')}
+            </ul>
+            <div class="pie-group"><strong>⏳ Não confirmaram</strong> <span class="muted small">${st.silent.came + st.silent.missed} · ${pc(st.silent.came + st.silent.missed)}</span></div>
+            <ul>
+              ${Leg(PIE.sc, 'Não confirmaram e vieram', st.silent.came, p(st.silent.cameRate) + ' do grupo')}
+              ${Leg(PIE.sm, 'Não confirmaram e não vieram', st.silent.missed, p(st.silent.missedRate) + ' do grupo')}
+            </ul>
+            <p class="muted small" style="margin:6px 0 0">${known} consulta(s) com lembrete em ${monthLabel(ym).toLowerCase()}. “Não veio” inclui quem desmarcou depois de confirmar.${st.pending > 0 ? ` ${st.pending} ainda sem “Veio / Faltou” marcado (fora da conta).` : ''}</p>
+          </div>
+        </div>
+        <details class="stats-more">
+          <summary>Ver detalhes do mês</summary>
+          <table class="table stats-table">
+            <thead><tr><th>Situação</th><th class="num">Consultas</th><th class="num">%</th><th class="hide-sm">Como conta</th></tr></thead>
+            <tbody>
+              ${Row('⚡ Desmarcou em cima da hora', st.lastMinute, st.lastMinuteRate, 'cancelou no dia da consulta ou depois de confirmar', '')}
+              ${Row('✖ Falta sem aviso', st.noShow, st.noShowRate, 'não avisou, não pediu para remarcar, não apareceu', 'bad')}
+            </tbody>
+          </table>
+          ${ranking.length > 0 && html`
+            <h3 class="calc-step">Quem mais falta</h3>
+            <table class="table">
+              <thead><tr><th>Paciente</th><th class="num">Faltas</th><th class="num">Consultas</th></tr></thead>
+              <tbody>${ranking.slice(0, 15).map((r) => html`
+                <tr><td><a href=${'#/paciente/' + r.patient.id}>${r.patient.name}</a></td><td class="num"><span class="rate rate-low">${r.missed}</span></td><td class="num">${r.total}</td></tr>`)}</tbody>
+            </table>`}
+        </details>`}
     </section>`;
 }
 

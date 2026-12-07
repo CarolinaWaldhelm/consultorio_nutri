@@ -4,7 +4,7 @@ import { fmtDate } from '../lib/util.js';
 
 const CHART_URL = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/+esm';
 let chartLib = null;
-async function loadChart() {
+export async function loadChart() {
   if (!chartLib) {
     const m = await import(CHART_URL);
     m.Chart.register(...m.registerables);

@@ -1012,3 +1012,10 @@ no `extensao-nutrium/README.md`):
   **coluna da esquerda da tela inicial** ("🧪 Pedidos de exames pendentes", com paciente, data da consulta e lembrete).
   "Fazer pedido" (de qualquer um desses lugares) abre a janela das caixinhas com o lembrete à vista; ao gerar o PDF a
   pendência vira "✓ Pedido feito". "Desfazer" tira a pendência.
+- **Estatística dos lembretes de consulta** (07/12/2026): saiu a aba "Estatísticas"; o quadro **📊 Confirmação e
+  comparecimento** fica no topo de "Enviar lembretes" (como nos questionários). É **do mês** (zera na virada; ‹ › e
+  campo de mês para os anteriores, desde o primeiro lembrete; usa os dados já guardados). **Pizza em dois anéis**: dentro,
+  Confirmaram × Não confirmaram; fora, em cada grupo, quem veio e quem não veio (verde = confirmaram, âmbar = não
+  confirmaram; escuro = veio, claro = não veio; cores validadas). Ao lado, a legenda com números e % do grupo; só contam
+  consultas com lembrete e "Veio/Faltou" (não veio inclui quem desmarcou depois de confirmar). "Ver detalhes do mês":
+  desmarcou em cima da hora, falta sem aviso e quem mais falta.
