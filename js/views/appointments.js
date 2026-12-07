@@ -200,6 +200,7 @@ function StatsTab({ data }) {
               ${Row('✖ Falta sem aviso', st.noShow, st.noShowRate, 'não avisou, não pediu para remarcar, não apareceu', 'bad')}
             </tbody>
           </table>
+          <p class="muted small" style="margin:4px 0 0">% sobre os <strong>${st.total}</strong> lembrete(s) enviado(s) para consultas de ${monthLabel(ym).toLowerCase()} que já aconteceram.</p>
         </details>`}
     </section>`;
 }
