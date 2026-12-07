@@ -15,6 +15,7 @@ import { QuestionnaireCard } from './patientq.js';
 import { LabsCard } from './labs.js';
 import { ReportModal } from './report.js';
 import { PatientRecs } from './patientrecs.js';
+import { ExamRequestFlow, isExamPending, examState, saveExamState } from './examreq.js';
 
 export function PatientPage({ id }) {
   const [data, setData] = useState(null);
@@ -132,6 +133,7 @@ export function PatientPage({ id }) {
         onParticular=${(v) => setData((d) => ({ ...d, patient: { ...d.patient, particular: v } }))}
         onProfiles=${(upd) => setData((d) => ({ ...d, patient: { ...d.patient, ...upd } }))}
       />
+      <${PendingExamBanner} patient=${patient} consultations=${consultations} onSaved=${replaceConsultation} />
       <${SummaryCard} data=${data} />
       <${BodyCard}
         measurements=${measurements}
@@ -525,5 +527,21 @@ function NutriumProfiles({ patient, onChange }) {
       ${ignored.length > 0 && html`<span class="np-item np-off">Fora das importações: ${ignored.map((e) => html`<span>${profileLabel(e)} <button class="btn btn-sm btn-ghost" disabled=${busy} onClick=${() => undo(e)}>voltar a usar</button></span>`)}</span>`}
       ${linked.length > 1 && html`<div>Os dados (consultas, peso e altura) dos perfis acima são somados nesta ficha a cada importação.</div>`}
       ${error && html`<div class="text-warn">${error}</div>`}
+    </div>`;
+}
+
+// Topo da ficha: pedido de exames marcado para fazer depois ("📌 Pedir exames depois" no painel).
+function PendingExamBanner({ patient, consultations, onSaved }) {
+  const [doing, setDoing] = useState(null);
+  const pend = consultations.filter(isExamPending);
+  if (!pend.length) return null;
+  return html`
+    <div class="alert exreq-banner">
+      ${pend.map((c) => html`<div class="exreq-banner-row">
+        <span>🧪 <strong>Pedido de exames pendente</strong> (consulta de ${fmtDate(c.date)})${examState(c).note ? html` · 📝 ${examState(c).note}` : ''}</span>
+        <button class="btn btn-sm btn-primary" onClick=${() => setDoing(c)}>Fazer pedido</button>
+      </div>`)}
+      ${doing && html`<${ExamRequestFlow} patient=${patient} consultation=${doing} note=${examState(doing).note || ''}
+        onClose=${() => setDoing(null)} onSaved=${async (v) => onSaved(await saveExamState(doing, v))} />`}
     </div>`;
 }

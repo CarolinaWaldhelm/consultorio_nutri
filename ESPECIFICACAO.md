@@ -1006,3 +1006,9 @@ no `extensao-nutrium/README.md`):
   sobras, até 900 px) e guardada **só no banco** (`app_settings.signature_stamp`, nunca no código, que é público). Com
   ela, o fim da folha do pedido de exames mostra a imagem do carimbo + assinatura **por cima** da linha de
   assinatura (que continua com nome, profissão · CRN e contato).
+- **Pedido de exames para fazer depois** (07/12/2026): no bloco do painel, **"📌 Pedir exames depois"** (com lembrete
+  opcional, ex.: "incluir B9 e zinco") só marca a pendência (`pedido_exames = { pending: true, markedAt, note }`) e a
+  anamnese segue; "🧪 Fazer agora" continua. A pendência aparece no **topo da ficha** ("Pedido de exames pendente") e na
+  **coluna da esquerda da tela inicial** ("🧪 Pedidos de exames pendentes", com paciente, data da consulta e lembrete).
+  "Fazer pedido" (de qualquer um desses lugares) abre a janela das caixinhas com o lembrete à vista; ao gerar o PDF a
+  pendência vira "✓ Pedido feito". "Desfazer" tira a pendência.

@@ -84,34 +84,56 @@ export async function printExamRequest({ patient, text, date = todayISO() }) {
   setTimeout(() => window.print(), 600);
 }
 
+/** Situação do pedido de exames de uma consulta: null, { pending: true, markedAt, note } ou { at, text, … } (feito). */
+export const examState = (c) => c?.anamnesis?.pedido_exames || null;
+export const isExamPending = (c) => !!examState(c)?.pending;
+
+/** Salva o pedido de exames numa consulta (fora do painel: tela inicial e topo da ficha). Devolve a consulta atualizada. */
+export async function saveExamState(consultation, value) {
+  const anamnesis = { ...(consultation.anamnesis || {}), pedido_exames: value };
+  await run(supabase.from('consultations').update({ anamnesis }).eq('id', consultation.id));
+  return { ...consultation, anamnesis };
+}
+
 /**
- * Bloco no painel de anotações: botão "Novo pedido de exames" (ou o pedido desta consulta, com imprimir de novo e
- * desfazer) e a data do último pedido feito em outra consulta.
+ * Fazer o pedido (janela das caixinhas → PDF) a partir de uma pendência. Usado no painel, na tela inicial e na ficha.
+ * onSaved(valor) recebe o pedido feito para salvar onde for.
  */
-export function ExamRequestBlock({ consultation, patient, previous, onChange }) {
-  const mine = consultation.anamnesis?.pedido_exames || null;
+export function ExamRequestFlow({ patient, consultation, note = '', onClose, onSaved }) {
   const [texts, setTexts] = useState(null);
   const [pick, setPick] = useState('');
   const [error, setError] = useState(null);
-  const [busy, setBusy] = useState(false);
   useEffect(() => { examTexts().then((t) => { setTexts(t); setPick(t[0]?.id || ''); }).catch((e) => { setTexts([]); setError(e); }); }, []);
-  const chosen = (texts || []).find((t) => t.id === (mine?.textId || pick)) || (texts || [])[0];
-
-  const [editing, setEditing] = useState(false);
-  // Gera a folha com o texto ajustado para este paciente (o padrão em Textos prontos não muda).
+  const chosen = (texts || []).find((t) => t.id === pick) || (texts || [])[0];
   async function make(text) {
-    setEditing(false);
-    setBusy(true);
-    const date = consultation.date || todayISO();
-    onChange({ at: date, title: chosen.title, textId: chosen.id, text });
-    try { await printExamRequest({ patient, text, date }); } finally { setBusy(false); }
+    const date = consultation?.date || todayISO();
+    await onSaved({ at: date, title: chosen.title, textId: chosen.id, text, note: note || undefined });
+    await printExamRequest({ patient, text, date });
+    onClose();
   }
-  async function again() {
-    const text = mine.text || chosen?.body;
-    if (text) await printExamRequest({ patient, text, date: mine.at });
-  }
+  if (!texts) return null;
+  if (!chosen) return html`<${Modal} title="Pedido de exames" onClose=${onClose}>
+    <p>Crie em <a href="#/textos" onClick=${onClose}>Textos prontos</a> um texto com “exames” no título (o seu pedido de exames padrão).</p>
+    ${error && html`<p class="text-warn small">${error.message || String(error)}</p>`}<//>`;
+  return html`<${ExamPicker} key=${chosen.id} patient=${patient} text=${chosen.body} note=${note} texts=${texts} pick=${chosen.id} onPick=${setPick} onClose=${onClose} onDone=${make} />`;
+}
+
+/**
+ * Bloco no painel de anotações: "📌 Pedir exames depois" (marca a pendência, com um lembrete opcional) ou "Fazer agora";
+ * pendente: fazer ou desfazer; feito: imprimir de novo ou desfazer. Mostra a data do último pedido de outra consulta.
+ */
+export function ExamRequestBlock({ consultation, patient, previous, onChange }) {
+  const mine = examState(consultation);
+  const [note, setNote] = useState('');
+  const [doing, setDoing] = useState(false);
+  const pending = !!mine?.pending;
+  const done = mine && !pending;
+
+  function markLater() { onChange({ pending: true, markedAt: consultation.date || todayISO(), note: note.trim() || undefined }); setNote(''); }
+  async function again() { if (mine.text) await printExamRequest({ patient, text: mine.text, date: mine.at }); }
   function undo() {
-    if (confirm('Desfazer o pedido de exames desta consulta? (O PDF que você já salvou não é apagado.)')) onChange(null);
+    const msg = pending ? 'Tirar a pendência do pedido de exames desta consulta?' : 'Desfazer o pedido de exames desta consulta? (O PDF que você já salvou não é apagado.)';
+    if (confirm(msg)) onChange(null);
   }
 
   return html`
@@ -119,23 +141,50 @@ export function ExamRequestBlock({ consultation, patient, previous, onChange }) 
       <span class="field-label">🧪 Pedido de exames</span>
       ${previous && html`<div class="muted small">Último pedido: <strong>${fmtDate(previous)}</strong> (há ${daysBetween(previous, todayISO())} dias)</div>`}
       ${!previous && !mine && html`<div class="muted small">Nenhum pedido de exames anotado ainda.</div>`}
-      ${mine
-        ? html`<div class="exreq-done">
-            <span class="badge badge-green">✓ Pedido feito em ${fmtDate(mine.at)}</span>
-            <button type="button" class="btn btn-sm" onClick=${again} disabled=${!mine.text && !chosen}>🖨️ Imprimir de novo</button>
-            <button type="button" class="btn btn-sm btn-ghost" onClick=${undo}>Desfazer</button>
-          </div>`
-        : texts && texts.length === 0
-          ? html`<div class="muted small">Crie em <a href="#/textos">Textos prontos</a> um texto com “exames” no título (o seu pedido de exames) para usar este botão.</div>`
-          : html`<div class="exreq-done">
-              ${texts && texts.length > 1 && html`<select value=${pick} onChange=${(e) => setPick(e.target.value)} aria-label="Qual pedido de exames">
-                ${texts.map((t) => html`<option value=${t.id}>${t.title}</option>`)}</select>`}
-              <button type="button" class="btn btn-sm btn-primary" disabled=${!chosen || busy} onClick=${() => setEditing(true)}>🧪 Novo pedido de exames</button>
-              <span class="muted small">abre a folha para imprimir ou salvar em PDF, com espaço para a sua assinatura</span>
-            </div>`}
-      ${error && html`<div class="text-warn small">${error.message || String(error)}</div>`}
-      ${editing && chosen && html`<${ExamPicker} patient=${patient} text=${chosen.body} onClose=${() => setEditing(false)} onDone=${make} />`}
+      ${done && html`<div class="exreq-done">
+          <span class="badge badge-green">✓ Pedido feito em ${fmtDate(mine.at)}</span>
+          <button type="button" class="btn btn-sm" onClick=${again} disabled=${!mine.text}>🖨️ Imprimir de novo</button>
+          <button type="button" class="btn btn-sm btn-ghost" onClick=${undo}>Desfazer</button>
+        </div>`}
+      ${pending && html`<div class="exreq-done">
+          <span class="badge badge-warn">📌 Pendente: fazer o pedido depois</span>
+          ${mine.note && html`<span class="small">Lembrete: <strong>${mine.note}</strong></span>`}
+          <button type="button" class="btn btn-sm btn-primary" onClick=${() => setDoing(true)}>🧪 Fazer pedido agora</button>
+          <button type="button" class="btn btn-sm btn-ghost" onClick=${undo}>Desfazer</button>
+        </div>`}
+      ${!mine && html`<div class="exreq-done">
+          <button type="button" class="btn btn-sm btn-primary" onClick=${markLater} title="Só marca a pendência; o pedido você faz depois (aparece na tela inicial e na ficha)">📌 Pedir exames depois</button>
+          <input class="exreq-note" value=${note} onInput=${(e) => setNote(e.target.value)} placeholder="lembrete (opcional): ex.: incluir B9 e zinco" onKeyDown=${(e) => e.key === 'Enter' && (e.preventDefault(), markLater())} />
+          <button type="button" class="btn btn-sm" onClick=${() => setDoing(true)}>🧪 Fazer agora</button>
+        </div>`}
+      ${doing && html`<${ExamRequestFlow} patient=${patient} consultation=${consultation} note=${mine?.note || note} onClose=${() => setDoing(false)} onSaved=${(v) => onChange(v)} />`}
     </div>`;
+}
+
+/** Tela inicial: pedidos de exames marcados para fazer depois. */
+export function PendingExams({ patients }) {
+  const [list, setList] = useState(null);
+  const [doing, setDoing] = useState(null);
+  const load = () => run(supabase.from('consultations').select('id, patient_id, date, anamnesis'))
+    .then((rows) => setList(rows.filter(isExamPending).sort((a, b) => a.date.localeCompare(b.date))))
+    .catch(() => setList([]));
+  useEffect(() => { load(); }, []);
+  if (!list || !list.length || !patients) return null;
+  const byId = new Map(patients.map((p) => [p.id, p]));
+  return html`
+    <section class="card pending-exams">
+      <h2 class="card-title">🧪 Pedidos de exames pendentes <span class="muted small">(${list.length})</span></h2>
+      <ul class="pe-list">
+        ${list.map((c) => { const p = byId.get(c.patient_id) || { id: c.patient_id, name: '—' }; const st = examState(c); return html`
+          <li>
+            <div><a href=${'#/paciente/' + p.id}>${p.name}</a> <span class="muted small">· consulta ${fmtDate(c.date)}</span></div>
+            ${st.note && html`<div class="small">📝 ${st.note}</div>`}
+            <button class="btn btn-sm btn-primary" onClick=${() => setDoing(c)}>Fazer pedido</button>
+          </li>`; })}
+      </ul>
+      ${doing && html`<${ExamRequestFlow} patient=${byId.get(doing.patient_id) || { name: '' }} consultation=${doing} note=${examState(doing)?.note || ''}
+        onClose=${() => { setDoing(null); load(); }} onSaved=${(v) => saveExamState(doing, v)} />`}
+    </section>`;
 }
 
 /**
@@ -186,7 +235,7 @@ export function buildExamText(base, checked, extras, indication = DEFAULT_INDICA
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-function ExamPicker({ patient, text, onClose, onDone }) {
+function ExamPicker({ patient, text, onClose, onDone, note = '', texts = [], pick = '', onPick = () => {} }) {
   const parsed = parseExamText(text);
   const items = parsed.filter((x) => x.kind === 'item');
   const indicLine = parsed.find((x) => x.kind === 'indic');
@@ -212,6 +261,8 @@ function ExamPicker({ patient, text, onClose, onDone }) {
   return html`
     <${Modal} title=${'Pedido de exames — ' + patient.name} onClose=${onClose} wide>
       <p class="muted small" style="margin-top:0">Desmarque o que este paciente não precisa e acrescente os extras. O pedido padrão (Textos prontos) não muda.</p>
+      ${note && html`<div class="alert small">📝 Seu lembrete da consulta: <strong>${note}</strong></div>`}
+      ${texts.length > 1 && html`<label class="field"><span class="field-label">Pedido padrão</span><select value=${pick} onChange=${(e) => onPick(e.target.value)}>${texts.map((t) => html`<option value=${t.id}>${t.title}</option>`)}</select></label>`}
       ${indicLine && html`<label class="field" style="margin-bottom:8px"><span class="field-label">Indicação clínica</span>
         <input value=${indication} onInput=${(e) => setIndication(e.target.value)} placeholder=${DEFAULT_INDICATION} /></label>`}
       ${items.length === 0

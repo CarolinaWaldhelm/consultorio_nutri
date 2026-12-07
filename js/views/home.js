@@ -1,4 +1,5 @@
 import { html, useState, useEffect, useMemo } from '../lib/preact.js';
+import { PendingExams } from './examreq.js';
 import { MonthStats } from './monthstats.js';
 import { supabase, run } from '../lib/db.js';
 import { norm, fmtDate, fmtShort, daysAgoLabel, daysBetween, todayISO, onlyDigits, unique } from '../lib/util.js';
@@ -220,7 +221,7 @@ export function Home() {
 
   return html`
     <div class="home-layout">
-    <aside class="home-side home-left"><${MonthStats} agenda=${agenda} patients=${patients} /></aside>
+    <aside class="home-side home-left"><${MonthStats} agenda=${agenda} patients=${patients} /><${PendingExams} patients=${patients} /></aside>
     <div class="home-main">
     <div class="page-head">
       <h1>Pacientes</h1>
