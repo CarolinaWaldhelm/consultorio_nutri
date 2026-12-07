@@ -1004,4 +1004,5 @@ no `extensao-nutrium/README.md`):
 - **Carimbo e assinatura no pedido de exames** (07/12/2026): em Configurações → "Relatório em PDF: sua identidade",
   campo **"Carimbo e assinatura"**: a foto/escaneamento é limpa no navegador (fundo do papel vira transparente, corta as
   sobras, até 900 px) e guardada **só no banco** (`app_settings.signature_stamp`, nunca no código, que é público). Com
-  ela, o fim da folha do pedido de exames mostra a imagem do carimbo + assinatura no lugar da linha com o nome.
+  ela, o fim da folha do pedido de exames mostra a imagem do carimbo + assinatura **por cima** da linha de
+  assinatura (que continua com nome, profissão · CRN e contato).

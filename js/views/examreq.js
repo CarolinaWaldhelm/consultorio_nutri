@@ -49,15 +49,13 @@ function ExamSheet({ brand, patient, text, date }) {
           <${RichText} text=${lines.slice(last.i + 1).join('\n')} />
         </div>`;
       })()}
-      ${brand.signature_stamp
-        // Carimbo e assinatura enviados em Configurações (já trazem nome e CRN).
-        ? html`<div class="exreq-sign exreq-sign-stamp"><img class="exreq-stamp" src=${brand.signature_stamp} alt="" /></div>`
-        : html`<div class="exreq-sign">
-            <div class="exreq-line"></div>
-            <div class="exreq-sign-name">${brand.report_name || 'Assinatura'}</div>
-            ${meta && html`<div class="exreq-sign-meta">${meta}</div>`}
-            ${contact && html`<div class="exreq-sign-meta">${contact}</div>`}
-          </div>`}
+      <div class=${'exreq-sign' + (brand.signature_stamp ? ' with-stamp' : '')}>
+        ${brand.signature_stamp && html`<img class="exreq-stamp" src=${brand.signature_stamp} alt="" />`}
+        <div class="exreq-line"></div>
+        <div class="exreq-sign-name">${brand.report_name || 'Assinatura'}</div>
+        ${meta && html`<div class="exreq-sign-meta">${meta}</div>`}
+        ${contact && html`<div class="exreq-sign-meta">${contact}</div>`}
+      </div>
     </div>`;
 }
 
