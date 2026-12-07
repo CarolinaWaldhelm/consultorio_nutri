@@ -5,7 +5,7 @@ import { supabase, run } from '../lib/db.js';
 import { fmtDate, todayISO, nowHM } from '../lib/util.js';
 import { loadAgenda, consultationEvents, matchEvent, hasEnded } from '../lib/agenda.js';
 import { fillApptMessage, DEFAULT_APPT_MESSAGE, DEFAULT_RETURN_MESSAGE, fillReturnMessage, DEFAULT_RECENT_RETURN_MESSAGE, RECENT_RETURN_DAYS, DEFAULT_REBOOK_MESSAGE, fillRebookMessage, DEFAULT_NOSHOW_MESSAGE, fillNoShowMessage, WAIT_FIRST_MIN, WAIT_RETURN_MIN } from '../lib/questionnaires.js';
-import { attendanceOf, missRanking, reminderOutcomes } from '../lib/appointments.js';
+import { attendanceOf, reminderOutcomes } from '../lib/appointments.js';
 import { syncSnapshot, cancelledEvents } from '../lib/snapshot.js';
 import { ErrorBox, Loading, AutoText } from './common.js';
 import { ApptRemindersTab } from './apptreminders.js';
@@ -156,7 +156,6 @@ function StatsTab({ data }) {
   }, [first, ym]);
   const items = useMemo(() => (past ? past.items.filter((i) => i.patient && i.reminder) : []), [past]);
   const st = useMemo(() => reminderOutcomes(items), [items]);
-  const ranking = useMemo(() => missRanking(items), [items]);
   const p = (v) => (v == null ? '–' : `${v}%`);
   const Row = (label, n, rate, note, tone) => html`
     <tr><td>${label}</td><td class=${'num strong ' + (tone ? 'tone-' + tone : '')}>${n}</td><td class="num">${p(rate)}</td><td class="muted small hide-sm">${note}</td></tr>`;
@@ -201,13 +200,6 @@ function StatsTab({ data }) {
               ${Row('✖ Falta sem aviso', st.noShow, st.noShowRate, 'não avisou, não pediu para remarcar, não apareceu', 'bad')}
             </tbody>
           </table>
-          ${ranking.length > 0 && html`
-            <h3 class="calc-step">Quem mais falta</h3>
-            <table class="table">
-              <thead><tr><th>Paciente</th><th class="num">Faltas</th><th class="num">Consultas</th></tr></thead>
-              <tbody>${ranking.slice(0, 15).map((r) => html`
-                <tr><td><a href=${'#/paciente/' + r.patient.id}>${r.patient.name}</a></td><td class="num"><span class="rate rate-low">${r.missed}</span></td><td class="num">${r.total}</td></tr>`)}</tbody>
-            </table>`}
         </details>`}
     </section>`;
 }

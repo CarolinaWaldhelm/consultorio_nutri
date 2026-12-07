@@ -1018,4 +1018,4 @@ no `extensao-nutrium/README.md`):
   Confirmaram × Não confirmaram; fora, em cada grupo, quem veio e quem não veio (verde = confirmaram, âmbar = não
   confirmaram; escuro = veio, claro = não veio; cores validadas). Ao lado, a legenda com números e % do grupo; só contam
   consultas com lembrete e "Veio/Faltou" (não veio inclui quem desmarcou depois de confirmar). "Ver detalhes do mês":
-  desmarcou em cima da hora, falta sem aviso e quem mais falta.
+  desmarcou em cima da hora e falta sem aviso (a lista "quem mais falta" saiu, a pedido).
