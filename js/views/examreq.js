@@ -9,7 +9,7 @@ import { RichText, lineType } from '../lib/richtext.js';
 import { Modal } from './common.js';
 import { loadTextImages, imageIds } from '../lib/textimages.js';
 
-const BRAND_KEYS = ['report_logo', 'report_name', 'report_title', 'report_crn', 'report_instagram', 'report_contact'];
+const BRAND_KEYS = ['report_logo', 'report_name', 'report_title', 'report_crn', 'report_instagram', 'report_contact', 'signature_stamp'];
 
 /** Textos prontos de exames (título com "exame"); os da aba Textos prontos vêm primeiro. */
 async function examTexts() {
@@ -49,12 +49,15 @@ function ExamSheet({ brand, patient, text, date }) {
           <${RichText} text=${lines.slice(last.i + 1).join('\n')} />
         </div>`;
       })()}
-      <div class="exreq-sign">
-        <div class="exreq-line"></div>
-        <div class="exreq-sign-name">${brand.report_name || 'Assinatura'}</div>
-        ${meta && html`<div class="exreq-sign-meta">${meta}</div>`}
-        ${contact && html`<div class="exreq-sign-meta">${contact}</div>`}
-      </div>
+      ${brand.signature_stamp
+        // Carimbo e assinatura enviados em Configurações (já trazem nome e CRN).
+        ? html`<div class="exreq-sign exreq-sign-stamp"><img class="exreq-stamp" src=${brand.signature_stamp} alt="" /></div>`
+        : html`<div class="exreq-sign">
+            <div class="exreq-line"></div>
+            <div class="exreq-sign-name">${brand.report_name || 'Assinatura'}</div>
+            ${meta && html`<div class="exreq-sign-meta">${meta}</div>`}
+            ${contact && html`<div class="exreq-sign-meta">${contact}</div>`}
+          </div>`}
     </div>`;
 }
 

@@ -744,3 +744,8 @@ body.drawer-open .prec-item { font-size: .82rem; }
 .exreq-cols .rt > ul { break-before: avoid; margin-bottom: 6px; }
 .exreq-cols .rt li { break-inside: avoid; }
 .exreq-g { break-inside: avoid; margin-bottom: 10px; }
+/* Carimbo + assinatura (Configurações → pedido de exames) */
+.identity-stamp { display: flex; align-items: center; gap: 16px; justify-content: space-between; border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
+.identity-stamp-img { max-height: 110px; max-width: 320px; background: repeating-conic-gradient(#f2f2f2 0% 25%, #fff 0% 50%) 50% / 14px 14px; border: 1px solid var(--line); border-radius: 6px; }
+.exreq-sign-stamp { margin-top: 14mm; }
+.exreq-stamp { display: block; margin: 0 auto; height: 34mm; width: auto; max-width: 110mm; object-fit: contain; }

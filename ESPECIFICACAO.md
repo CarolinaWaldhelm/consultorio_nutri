@@ -1001,3 +1001,7 @@ no `extensao-nutrium/README.md`):
   "Avaliação e acompanhamento nutricional"). Os extras entram num grupo **"Outros:"** logo depois do último exame. Na
   folha, nomes dos grupos em negrito e a lista de exames em **duas colunas** (cada grupo inteiro numa coluna), para
   caber numa página com a assinatura.
+- **Carimbo e assinatura no pedido de exames** (07/12/2026): em Configurações → "Relatório em PDF: sua identidade",
+  campo **"Carimbo e assinatura"**: a foto/escaneamento é limpa no navegador (fundo do papel vira transparente, corta as
+  sobras, até 900 px) e guardada **só no banco** (`app_settings.signature_stamp`, nunca no código, que é público). Com
+  ela, o fim da folha do pedido de exames mostra a imagem do carimbo + assinatura no lugar da linha com o nome.

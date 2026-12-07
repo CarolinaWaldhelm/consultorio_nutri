@@ -147,7 +147,7 @@ function StorageSection() {
 
 // ---------------------------------------------------------------- Identidade do relatório em PDF
 // Logo e dados do rodapé ficam no banco (app_settings), não no código (o repositório é público).
-export const REPORT_KEYS = ['report_logo', 'report_name', 'report_title', 'report_crn', 'report_instagram', 'report_contact'];
+export const REPORT_KEYS = ['report_logo', 'report_name', 'report_title', 'report_crn', 'report_instagram', 'report_contact', 'signature_stamp'];
 
 /** Reduz a imagem para no máximo 480 px (PNG, mantém o fundo transparente). */
 function shrinkImage(file, max = 480) {
@@ -159,6 +159,48 @@ function shrinkImage(file, max = 480) {
       c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
       resolve(c.toDataURL('image/png'));
+    };
+    img.onerror = () => reject(new Error('Não consegui abrir essa imagem. Use um arquivo PNG ou JPG.'));
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+/**
+ * Foto do carimbo + assinatura: tira o fundo do papel (fica transparente), corta as sobras e reduz (até 900 px de
+ * largura). Guardada só no banco (app_settings), nunca no código do site.
+ */
+function cleanSignature(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 900 / img.width);
+      const w = Math.round(img.width * k), h = Math.round(img.height * k);
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      const d = ctx.getImageData(0, 0, w, h);
+      const px = d.data;
+      // Fundo = tom mais claro da foto; o que estiver perto dele vira transparente (com borda suave).
+      let bg = 0;
+      for (let i = 0; i < px.length; i += 4 * 7) bg = Math.max(bg, 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]);
+      const hi = bg - 25, lo = bg - 75;
+      let x0 = w, y0 = h, x1 = -1, y1 = -1;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const l = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+        const a = l >= hi ? 0 : l <= lo ? 255 : Math.round(255 * (hi - l) / (hi - lo));
+        px[i + 3] = a;
+        if (a > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      }
+      ctx.putImageData(d, 0, 0);
+      if (x1 < 0) return reject(new Error('Não encontrei a assinatura na imagem. Use uma foto com fundo claro.'));
+      const pad = 6;
+      const cx = Math.max(0, x0 - pad), cy = Math.max(0, y0 - pad), cw = Math.min(w, x1 + pad) - cx, ch = Math.min(h, y1 + pad) - cy;
+      const out = document.createElement('canvas');
+      out.width = cw; out.height = ch;
+      out.getContext('2d').drawImage(c, cx, cy, cw, ch, 0, 0, cw, ch);
+      resolve(out.toDataURL('image/png'));
     };
     img.onerror = () => reject(new Error('Não consegui abrir essa imagem. Use um arquivo PNG ou JPG.'));
     img.src = URL.createObjectURL(file);
@@ -180,6 +222,12 @@ function ReportIdentity() {
     const f = e.target.files?.[0];
     if (!f) return;
     try { setV({ ...v, report_logo: await shrinkImage(f) }); } catch (err) { setError(err); }
+    e.target.value = '';
+  }
+  async function pickStamp(e) {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    try { setV({ ...v, signature_stamp: await cleanSignature(f) }); } catch (err) { setError(err); }
     e.target.value = '';
   }
   async function save() {
@@ -210,6 +258,15 @@ function ReportIdentity() {
           </div>
           ${footer && html`<p class="muted small">Rodapé: <strong>${footer}</strong></p>`}
         </div>
+      </div>
+      <div class="identity-stamp">
+        <div>
+          <span class="field-label">Carimbo e assinatura (pedido de exames)</span>
+          <p class="muted small" style="margin:2px 0 6px">Tire uma foto ou escaneie o carimbo com a sua assinatura sobre papel branco. O fundo é tirado sozinho. Fica guardado só no seu banco de dados (não vai para o código do site) e entra no fim da folha do pedido de exames.</p>
+          <label class="btn btn-sm">📁 ${v.signature_stamp ? 'Trocar imagem' : 'Enviar imagem'}<input type="file" accept="image/png,image/jpeg,image/webp" onChange=${pickStamp} hidden /></label>
+          ${v.signature_stamp && html`<button class="btn btn-sm btn-ghost" onClick=${() => setV({ ...v, signature_stamp: '' })}>Tirar</button>`}
+        </div>
+        ${v.signature_stamp ? html`<img class="identity-stamp-img" src=${v.signature_stamp} alt="Seu carimbo e assinatura" />` : html`<div class="muted small">Sem carimbo</div>`}
       </div>
       <${ErrorBox} error=${error} />
       <div class="actions" style="justify-content:flex-start">
