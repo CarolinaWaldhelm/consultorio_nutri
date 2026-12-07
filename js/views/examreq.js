@@ -5,7 +5,8 @@
 import { html, render, useEffect, useState } from '../lib/preact.js';
 import { supabase, run } from '../lib/db.js';
 import { fmtDate, todayISO, daysBetween, norm } from '../lib/util.js';
-import { RichText } from '../lib/richtext.js';
+import { RichText, lineType } from '../lib/richtext.js';
+import { Modal } from './common.js';
 import { loadTextImages, imageIds } from '../lib/textimages.js';
 
 const BRAND_KEYS = ['report_logo', 'report_name', 'report_title', 'report_crn', 'report_instagram', 'report_contact'];
@@ -78,16 +79,18 @@ export function ExamRequestBlock({ consultation, patient, previous, onChange }) 
   useEffect(() => { examTexts().then((t) => { setTexts(t); setPick(t[0]?.id || ''); }).catch((e) => { setTexts([]); setError(e); }); }, []);
   const chosen = (texts || []).find((t) => t.id === (mine?.textId || pick)) || (texts || [])[0];
 
-  async function make() {
-    if (!chosen) return;
+  const [editing, setEditing] = useState(false);
+  // Gera a folha com o texto ajustado para este paciente (o padrão em Textos prontos não muda).
+  async function make(text) {
+    setEditing(false);
     setBusy(true);
     const date = consultation.date || todayISO();
-    onChange({ at: date, title: chosen.title, textId: chosen.id });
-    try { await printExamRequest({ patient, text: chosen.body, date }); } finally { setBusy(false); }
+    onChange({ at: date, title: chosen.title, textId: chosen.id, text });
+    try { await printExamRequest({ patient, text, date }); } finally { setBusy(false); }
   }
   async function again() {
-    if (!chosen) return;
-    await printExamRequest({ patient, text: chosen.body, date: mine.at });
+    const text = mine.text || chosen?.body;
+    if (text) await printExamRequest({ patient, text, date: mine.at });
   }
   function undo() {
     if (confirm('Desfazer o pedido de exames desta consulta? (O PDF que você já salvou não é apagado.)')) onChange(null);
@@ -101,7 +104,7 @@ export function ExamRequestBlock({ consultation, patient, previous, onChange }) 
       ${mine
         ? html`<div class="exreq-done">
             <span class="badge badge-green">✓ Pedido feito em ${fmtDate(mine.at)}</span>
-            <button type="button" class="btn btn-sm" onClick=${again} disabled=${!chosen}>🖨️ Imprimir de novo</button>
+            <button type="button" class="btn btn-sm" onClick=${again} disabled=${!mine.text && !chosen}>🖨️ Imprimir de novo</button>
             <button type="button" class="btn btn-sm btn-ghost" onClick=${undo}>Desfazer</button>
           </div>`
         : texts && texts.length === 0
@@ -109,9 +112,64 @@ export function ExamRequestBlock({ consultation, patient, previous, onChange }) 
           : html`<div class="exreq-done">
               ${texts && texts.length > 1 && html`<select value=${pick} onChange=${(e) => setPick(e.target.value)} aria-label="Qual pedido de exames">
                 ${texts.map((t) => html`<option value=${t.id}>${t.title}</option>`)}</select>`}
-              <button type="button" class="btn btn-sm btn-primary" disabled=${!chosen || busy} onClick=${make}>🧪 Novo pedido de exames</button>
+              <button type="button" class="btn btn-sm btn-primary" disabled=${!chosen || busy} onClick=${() => setEditing(true)}>🧪 Novo pedido de exames</button>
               <span class="muted small">abre a folha para imprimir ou salvar em PDF, com espaço para a sua assinatura</span>
             </div>`}
       ${error && html`<div class="text-warn small">${error.message || String(error)}</div>`}
+      ${editing && chosen && html`<${ExamPicker} patient=${patient} text=${chosen.body} onClose=${() => setEditing(false)} onDone=${make} />`}
     </div>`;
+}
+
+/**
+ * Janela do pedido: cada tópico do pedido padrão vira uma caixinha (todas marcadas); as outras linhas (títulos,
+ * orientações) ficam fixas; "Exames extras" entram na lista logo depois do último exame.
+ */
+export function buildExamText(base, checked, extras) {
+  const lines = String(base || '').split('\n');
+  const extraLines = String(extras || '').split('\n').map((l) => l.trim()).filter(Boolean)
+    .map((l) => (lineType(l).type === 'li' ? l : `- ${l}`));
+  let lastLi = -1;
+  lines.forEach((l, i) => { if (lineType(l).type === 'li') lastLi = i; });
+  const out = [];
+  lines.forEach((l, i) => {
+    if (lineType(l).type === 'li' && !checked[i]) return;
+    out.push(l);
+    if (i === lastLi) out.push(...extraLines);
+  });
+  if (lastLi < 0 && extraLines.length) out.push('', ...extraLines);
+  return out.join('\n');
+}
+
+function ExamPicker({ patient, text, onClose, onDone }) {
+  const lines = String(text || '').split('\n');
+  const [checked, setChecked] = useState(() => Object.fromEntries(lines.map((l, i) => [i, lineType(l).type === 'li'])));
+  const [extras, setExtras] = useState('');
+  const items = lines.map((l, i) => ({ i, ...lineType(l) })).filter((x) => x.type === 'li' || x.type[0] === 'h');
+  const liIdx = items.filter((x) => x.type === 'li').map((x) => x.i);
+  const nOn = liIdx.filter((i) => checked[i]).length;
+  const setAll = (v) => setChecked((c) => ({ ...c, ...Object.fromEntries(liIdx.map((i) => [i, v])) }));
+  const final = buildExamText(text, checked, extras);
+  return html`
+    <${Modal} title=${'Pedido de exames — ' + patient.name} onClose=${onClose} wide>
+      <p class="muted small" style="margin-top:0">Desmarque o que este paciente não precisa e acrescente os extras. O pedido padrão (Textos prontos) não muda.</p>
+      ${liIdx.length === 0
+        ? html`<p class="alert small">O pedido padrão não tem exames em tópicos. Para virar caixinhas, escreva cada exame numa linha começando com “- ” (ou use o botão “• Tópicos”) lá em Textos prontos. Por enquanto, use os extras abaixo.</p>`
+        : html`<div class="exreq-picker-head"><strong>${nOn}</strong> de ${liIdx.length} exames marcados
+            <button type="button" class="link-btn" onClick=${() => setAll(true)}>marcar todos</button>
+            <button type="button" class="link-btn" onClick=${() => setAll(false)}>desmarcar todos</button></div>
+          <div class="exreq-picker">
+            ${items.map((x) => x.type === 'li'
+              ? html`<label class=${'exreq-item' + (checked[x.i] ? ' on' : '')}><input type="checkbox" checked=${!!checked[x.i]} onChange=${() => setChecked({ ...checked, [x.i]: !checked[x.i] })} /> ${x.text.replace(/\*\*/g, '')}</label>`
+              : html`<div class="exreq-group">${x.text.replace(/\*\*/g, '')}</div>`)}
+          </div>`}
+      <label class="field">
+        <span class="field-label">Exames extras (um por linha)</span>
+        <textarea rows="3" value=${extras} onInput=${(e) => setExtras(e.target.value)} placeholder="Ex.: Vitamina B12"></textarea>
+      </label>
+      <details class="exreq-preview"><summary>Ver como fica a folha</summary><${RichText} text=${final} /></details>
+      <div class="actions">
+        <button class="btn" onClick=${onClose}>Cancelar</button>
+        <button class="btn btn-primary" onClick=${() => onDone(final)}>🖨️ Gerar PDF</button>
+      </div>
+    <//>`;
 }

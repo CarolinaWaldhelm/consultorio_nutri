@@ -990,3 +990,8 @@ no `extensao-nutrium/README.md`):
 - **Botões da ficha** (07/12/2026): só **"▶ Iniciar consulta"** (abre com a data de hoje; para outra data, troca-se a
   data no painel — consulta ainda em branco troca sem pergunta). Saíram "Registrar consulta em outra data" e "Painel de
   anotações"; o painel abre pelo **Histórico de anamneses** ("✏️ Abrir" na linha ou "Editar no painel").
+- **Pedido de exames ajustável por paciente** (07/12/2026): "Novo pedido de exames" abre uma janela com o pedido
+  padrão (texto pronto): cada **tópico** vira uma **caixinha** (todas marcadas; "marcar/desmarcar todos"), subtítulos
+  aparecem como grupos e as demais linhas (título, orientações) ficam fixas; caixa **"Exames extras"** (um por linha,
+  entram na lista logo depois do último exame); "Ver como fica a folha". O texto ajustado fica salvo na consulta
+  (`pedido_exames.text`) e é o que o "Imprimir de novo" usa; o padrão em Textos prontos não muda.

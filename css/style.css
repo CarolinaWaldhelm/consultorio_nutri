@@ -727,3 +727,11 @@ body.drawer-open .prec-item { font-size: .82rem; }
 .exreq-sign-name { font-family: Georgia, serif; font-size: 1.05rem; color: var(--rv); }
 .exreq-sign-meta { font-size: .75rem; letter-spacing: .06em; color: var(--rmuted); margin-top: 2px; }
 .history-right { display: inline-flex; align-items: center; gap: 8px; }
+.exreq-picker-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: .9rem; }
+.exreq-picker { columns: 2 240px; column-gap: 18px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; max-height: 46vh; overflow-y: auto; }
+.exreq-item { display: flex; align-items: center; gap: 6px; padding: 2px 0; break-inside: avoid; cursor: pointer; color: var(--muted); }
+.exreq-item.on { color: var(--text, #222); }
+.exreq-group { font-weight: 700; margin: 6px 0 2px; break-after: avoid; }
+.exreq-preview { margin: 8px 0; } .exreq-preview summary { cursor: pointer; color: var(--muted); font-size: .85rem; }
+.exreq-item { justify-content: flex-start; text-align: left; }
+.exreq-item input[type=checkbox] { width: auto; flex: none; margin: 0; }
