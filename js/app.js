@@ -53,7 +53,7 @@ function App() {
 
   return html`
     <div class="topbar">
-      <a class="brand" href="#/">🥗 Consultório Nutri</a>
+      <a class="brand" href="#/">Consultório Nutri</a>
       <nav>
         <a href="#/lembretes" class=${route.name === 'appointments' ? 'active' : ''}>Lembretes de consulta</a>
         <a href="#/questionarios" class=${route.name === 'questionnaires' ? 'active' : ''}>Questionários</a>

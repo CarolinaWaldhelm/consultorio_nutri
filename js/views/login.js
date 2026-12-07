@@ -20,7 +20,7 @@ export function Login() {
   return html`
     <div class="login-wrap">
       <form class="card login-card" onSubmit=${submit}>
-        <h1>🥗 Consultório Nutri</h1>
+        <h1>Consultório Nutri</h1>
         <p class="muted">Entre com o e-mail e a senha cadastrados no Supabase.</p>
         <${Field} label="E-mail">
           <input type="email" required autocomplete="username" value=${email} onInput=${(e) => setEmail(e.target.value)} />

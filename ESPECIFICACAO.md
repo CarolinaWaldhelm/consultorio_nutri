@@ -748,7 +748,7 @@ leitura de exames, relatório de evolução e quadro de insights.
 
 ## Menu de cima
 
-"🥗 Consultório Nutri" (leva à tela inicial, com a lista de pacientes) · Lembretes de consulta · Questionários ·
+"Consultório Nutri" (sem o emoji, a pedido; com os pontinhos da logo) (leva à tela inicial, com a lista de pacientes) · Lembretes de consulta · Questionários ·
 Recomendações · Condutas · Importar Nutrium · ⚙️ Configurações. O link "Pacientes" foi retirado (fazia o mesmo que o nome do consultório).
 
 ## Copiar o nome do paciente
