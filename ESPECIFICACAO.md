@@ -1026,3 +1026,6 @@ no `extensao-nutrium/README.md`):
   topo. Vale também para o questionário e a confirmação que o paciente abre. Gráficos da ficha em verde-oliva validado
   (#5e7f2f). As cores de situação do calendário (confirmou, sem resposta, quer remarcar, cancelou) não mudaram.
   Implementado como um bloco de tema no fim de `css/style.css` (fácil de ajustar ou desfazer).
+- **Ícone da aba do navegador** (07/12/2026): depois do login, o site lê a logo de Configurações (`report_logo`) e usa
+  uma miniatura (64 px) como ícone da aba; a miniatura fica guardada no navegador (localStorage, só conveniência) para
+  já aparecer na próxima abertura, inclusive na tela de login. Sem logo, fica o ícone padrão. Nada vai para o código.

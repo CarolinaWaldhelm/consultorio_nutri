@@ -24,6 +24,31 @@ function parseRoute(hash) {
   return { name: 'home' };
 }
 
+const ICON_KEY = 'cn-tab-icon';
+function setTabIcon(href) {
+  let link = document.querySelector('link[rel="icon"]');
+  if (!link) { link = document.createElement('link'); link.rel = 'icon'; document.head.appendChild(link); }
+  link.href = href;
+}
+try { const saved = localStorage.getItem(ICON_KEY); if (saved) setTabIcon(saved); } catch (_) { /* sem armazenamento: fica o ícone padrão */ }
+/** Miniatura (64 px, fundo transparente) da logo salva em Configurações → ícone da aba. */
+async function loadLogoIcon() {
+  try {
+    const { data } = await supabase.from('app_settings').select('value').eq('key', 'report_logo');
+    const logo = data?.[0]?.value;
+    if (!logo) return;
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = logo; });
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 64;
+    const k = Math.min(64 / img.width, 64 / img.height);
+    const w = img.width * k, h = img.height * k;
+    c.getContext('2d').drawImage(img, (64 - w) / 2, (64 - h) / 2, w, h);
+    const icon = c.toDataURL('image/png');
+    setTabIcon(icon);
+    try { localStorage.setItem(ICON_KEY, icon); } catch (_) { /* sem armazenamento */ }
+  } catch (_) { /* fica o ícone padrão */ }
+}
+
 function App() {
   const [session, setSession] = useState(undefined);
   const [route, setRoute] = useState(parseRoute(location.hash));
@@ -35,6 +60,10 @@ function App() {
     window.addEventListener('hashchange', onHash);
     return () => { data.subscription.unsubscribe(); window.removeEventListener('hashchange', onHash); };
   }, []);
+
+  // Ícone da aba: a logo (Configurações), em miniatura. Depois do login lê do banco; a miniatura fica guardada neste
+  // navegador para já aparecer na próxima vez (inclusive na tela de login).
+  useEffect(() => { if (session) loadLogoIcon(); }, [session]);
 
   if (session === undefined) return html`<${Loading} />`;
   if (!session) return html`<${Login} />`;
