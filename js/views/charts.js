@@ -13,7 +13,7 @@ export async function loadChart() {
   return chartLib;
 }
 
-const SERIES = '#1f9d63'; // validado (dataviz): faixa de luminosidade, croma e contraste
+const SERIES = '#5e7f2f'; // verde-oliva da marca, validado (dataviz): faixa de luminosidade, croma e contraste
 const INK = '#6b766f';
 const GRID = '#eef1ee';
 // Com muitos registros (ex.: paciente que se pesa todo dia), o gráfico mostra os pontos bem clarinhos e, por cima,

@@ -767,3 +767,67 @@ body.drawer-open .prec-item { font-size: .82rem; }
 .pie-legend li i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
 .pie-group { margin-top: 2px; }
 .stats-more { margin-top: 10px; } .stats-more summary { cursor: pointer; color: var(--muted); font-size: .85rem; }
+
+/* =====================================================================
+   Tema "Anna Carolina Waldhelm" (07/12/2026): a mesma estética do relatório em PDF — verde-oliva, creme, bege,
+   terracota e lavanda da logo, títulos em fonte com serifa e a fileira de pontinhos. Só aparência: as cores de
+   situação (calendário: confirmou, cancelou etc.) continuam as mesmas.
+   ===================================================================== */
+:root {
+  --bg: #f7f3ea;            /* creme do relatório */
+  --card: #fffdf8;
+  --text: #3d433a;
+  --muted: #7f8679;
+  --line: #e9dfca;          /* bege */
+  --primary: #55654f;       /* verde-oliva */
+  --primary-dark: #414e3c;
+  --primary-soft: #eceee2;
+  --warn: #a8551f;          /* terracota */
+  --warn-soft: #fbeee2;
+  --blue: #5d6889;          /* lavanda da logo */
+  --blue-soft: #eceef5;
+  --accent-terra: #c4622f;
+  --accent-mustard: #c9a227;
+  --accent-olive: #8a8b4c;
+}
+body { background: var(--bg); color: var(--text); }
+input, select, textarea { background: #fffefb; border-color: #e3d8c1; }
+input:focus, select:focus, textarea:focus { outline: 2px solid #cfd6c3; outline-offset: 0; border-color: var(--primary); }
+
+/* Títulos com serifa, como no PDF */
+h1, .page-head h1, .card-title, .drawer-head h2, .modal h2, .rpt-like {
+  font-family: Georgia, 'Times New Roman', serif; font-weight: 400; color: var(--primary-dark); letter-spacing: .01em;
+}
+h1 { font-size: 1.75rem; }
+.card-title { font-size: 1.18rem; }
+
+/* Barra do topo: creme, nome com serifa e os pontinhos coloridos da logo */
+.topbar { background: #fffdf8; border-bottom: 1px solid var(--line); }
+.brand { font-family: Georgia, 'Times New Roman', serif; font-weight: 400; font-size: 1.15rem; color: var(--primary-dark); display: inline-flex; align-items: center; gap: 10px; }
+.brand::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-terra); margin-right: 36px;
+  box-shadow: 9px 0 0 var(--accent-olive), 18px 0 0 #6a7596, 27px 0 0 var(--accent-mustard), 36px 0 0 #b9473a, 45px 0 0 #55654f; }
+.topbar nav a { color: var(--muted); }
+.topbar nav a:hover { color: var(--primary-dark); background: #f3eee2; }
+.topbar nav a.active { background: var(--primary-soft); color: var(--primary-dark); }
+
+/* Cartões: fundo quase branco, borda bege e cantos suaves */
+.card { background: var(--card); border-color: var(--line); box-shadow: 0 1px 0 rgba(85, 101, 79, .04); }
+.stat { background: #f7f3ea; border-color: var(--line); }
+.stat-value { font-family: Georgia, 'Times New Roman', serif; font-weight: 400; color: var(--primary-dark); }
+
+/* Botões e abas */
+.btn { border-color: #e3d8c1; background: #fffdf8; }
+.btn:hover { border-color: var(--primary); }
+.btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.btn-primary:hover { background: var(--primary-dark); border-color: var(--primary-dark); }
+.seg { border-color: #e3d8c1; }
+.seg button { background: #fffdf8; }
+.seg button.on { background: var(--primary-soft); color: var(--primary-dark); }
+
+/* Tabelas */
+.table th { color: var(--muted); font-weight: 600; letter-spacing: .02em; }
+.table td, .table th { border-color: #efe7d6; }
+
+/* Links */
+a { color: var(--primary); }
+a:hover { color: var(--primary-dark); }

@@ -1020,3 +1020,9 @@ no `extensao-nutrium/README.md`):
   consultas com lembrete e "Veio/Faltou" (não veio inclui quem desmarcou depois de confirmar). "Ver detalhes do mês":
   desmarcou em cima da hora e falta sem aviso, com a base escrita embaixo ("% sobre os N lembretes enviados para
   consultas do mês que já aconteceram"); a lista "quem mais falta" saiu, a pedido.
+- **Estética da marca no site** (07/12/2026): o site segue o visual do relatório em PDF — fundo creme (#f7f3ea),
+  cartões quase brancos com borda bege, verde-oliva (#55654f) nos botões, abas e links, terracota nos avisos, lavanda da
+  logo nos destaques azuis, títulos em fonte com serifa (Georgia) e os pontinhos coloridos da logo ao lado do nome no
+  topo. Vale também para o questionário e a confirmação que o paciente abre. Gráficos da ficha em verde-oliva validado
+  (#5e7f2f). As cores de situação do calendário (confirmou, sem resposta, quer remarcar, cancelou) não mudaram.
+  Implementado como um bloco de tema no fim de `css/style.css` (fácil de ajustar ou desfazer).
