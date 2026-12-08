@@ -331,17 +331,22 @@ const lastDay = (ym) => { const [y, m] = ym.split('-').map(Number); return `${ym
  * Período das estatísticas: últimos 30 / 90 dias, um mês ou vários (de… até…) ou desde o início.
  * Devolve [{ from, to } (AAAA-MM-DD ou null), elemento]. firstISO: data mais antiga com dados (para a lista de meses).
  */
-export function usePeriod(firstISO, today) {
+const MONTHS_FULL = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const monthFull = (ym) => { const n = MONTHS_FULL[Number(ym.slice(5, 7)) - 1]; return `${n[0].toUpperCase()}${n.slice(1)} de ${ym.slice(0, 4)}`; };
+/**
+ * Seletor de período: 30 dias · 90 dias · Por mês · Desde o início. "Por mês" mostra UMA lista com os meses que têm
+ * dados (activeMonths, "AAAA-MM"; sem a lista, todos os meses desde o primeiro registro), do mais recente ao mais antigo.
+ */
+export function usePeriod(firstISO, today, activeMonths = null) {
   const curYM = today.slice(0, 7);
-  const [mode, setMode] = useState('30');
-  const [fromYM, setFromYM] = useState(curYM);
-  const [toYM, setToYM] = useState(curYM);
   const startYM = (firstISO || today).slice(0, 7) < curYM ? (firstISO || today).slice(0, 7) : curYM;
-  const months = monthsBetween(startYM, curYM).reverse();
+  const months = (activeMonths && activeMonths.length ? [...new Set(activeMonths)].sort() : monthsBetween(startYM, curYM)).reverse();
+  const [mode, setMode] = useState('30');
+  const [ym, setYm] = useState(null);
+  const chosen = ym && months.includes(ym) ? ym : months[0] || curYM;
   const minus = (n) => { const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
-  const [a, b] = fromYM <= toYM ? [fromYM, toYM] : [toYM, fromYM];
   const range = mode === 'all' ? { from: null, to: null }
-    : mode === 'mes' ? { from: `${a}-01`, to: lastDay(b) }
+    : mode === 'mes' ? { from: `${chosen}-01`, to: lastDay(chosen) }
     : { from: minus(Number(mode)), to: null };
   const el = html`
     <div class="period-pick">
@@ -349,8 +354,7 @@ export function usePeriod(firstISO, today) {
         <button class=${mode === k ? 'on' : ''} onClick=${() => setMode(k)}>${l}</button>`)}</div>
       ${mode === 'mes' && html`
         <span class="period-months">
-          de <select value=${fromYM} onChange=${(e) => setFromYM(e.target.value)} aria-label="Mês inicial">${months.map((m) => html`<option value=${m}>${monthLabel(m)}</option>`)}</select>
-          até <select value=${toYM} onChange=${(e) => setToYM(e.target.value)} aria-label="Mês final">${months.map((m) => html`<option value=${m}>${monthLabel(m)}</option>`)}</select>
+          <select value=${chosen} onChange=${(e) => setYm(e.target.value)} aria-label="Mês">${months.map((m) => html`<option value=${m}>${monthFull(m)}</option>`)}</select>
         </span>`}
     </div>`;
   const key = `${mode}|${range.from}|${range.to}`;

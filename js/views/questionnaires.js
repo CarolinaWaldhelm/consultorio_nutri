@@ -360,7 +360,9 @@ function AnswerDonut({ counts, center }) {
 function StatsCard({ data }) {
   const today = todayISO();
   const first = useMemo(() => data.sends.map((s) => dateOf(s.sent_at)).sort()[0] || today, [data]);
-  const [range, picker, pkey] = usePeriod(first, today);
+  // "Por mês": só os meses em que houve envio de questionário.
+  const sendMonths = useMemo(() => data.sends.map((s) => dateOf(s.sent_at).slice(0, 7)), [data]);
+  const [range, picker, pkey] = usePeriod(first, today, sendMonths);
   const st = useMemo(() => responseStats(data.sends, { sinceISO: range.from, untilISO: range.to }), [data, pkey]);
   const noAnswer = st.closed - st.answered;
   // Percentuais que somam 100%: o último é o que falta.

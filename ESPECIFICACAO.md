@@ -1040,3 +1040,6 @@ no `extensao-nutrium/README.md`):
   viraram uma **rosca** (verde = respondidos, âmbar = pendentes, terracota = sem resposta; cores validadas), com a % de
   respondidos em destaque no meio e, ao lado, a legenda com número e % de cada parte, o total enviado no período e o
   "Tempo para preencher". Mesmo seletor de período de antes.
+- **"Por mês" com um campo só** (08/12/2026): no seletor de período (`usePeriod`), "Por mês" mostra **uma lista** com os
+  meses que têm dados (nos questionários, os meses em que houve envio), do mais recente ao mais antigo ("Dezembro de
+  2026"…); escolhe-se um mês e pronto (saiu o "de … até …").
