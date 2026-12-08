@@ -1,4 +1,5 @@
 import { html, useState, useEffect, useMemo } from '../lib/preact.js';
+import { attendedLastConsult } from '../lib/attended.js';
 import { PendingExams } from './examreq.js';
 import { MonthStats } from './monthstats.js';
 import { supabase, run } from '../lib/db.js';
@@ -153,14 +154,21 @@ export function Home() {
       .filter((ev) => matchEvent(ev, patients).patient && !sentKeys.has(`${ev.uid}|${ev.start}`)).length;
   }, [patients, agenda, apptSent]);
 
+  // Questionários: só contam consultas que aconteceram de verdade (mesma regra da página de Questionários).
+  const [attended, setAttended] = useState(null);
+  useEffect(() => {
+    if (!patients || agenda.state === 'loading') return;
+    attendedLastConsult(patients, agenda.state === 'ok' ? agenda.events : null).then((r) => setAttended(r.last)).catch(() => setAttended(null));
+  }, [patients, agenda]);
   const toSend = useMemo(() => {
-    if (!qdata?.hasDefault || !patients) return null;
+    if (!qdata?.hasDefault || !patients || !attended) return null;
+    const qPatients = patients.map((p) => ({ ...p, last_consult: attended.get(p.id) || null }));
     const pairs = agenda.state === 'ok'
       ? consultationEvents(agenda.events, ...Object.values(windowDays(7))).map((ev) => [ev.start, matchEvent(ev, patients).patient?.id]).filter(([, id]) => id)
       : [];
-    const plan = planSends({ patients, sends: qdata.sends, soonIds: consultSoonIds(patients, pairs), frequency: qdata.frequency, startDate: qdata.startDate });
+    const plan = planSends({ patients: qPatients, sends: qdata.sends, soonIds: consultSoonIds(patients, pairs), frequency: qdata.frequency, startDate: qdata.startDate });
     return { due: plan.due.length, reminders: plan.reminders.length };
-  }, [qdata, patients, agenda]);
+  }, [qdata, patients, agenda, attended]);
 
   // Filtro "atendidos há N dias": exatamente N dias ou até N dias.
   const [daysN, setDaysN] = useState('');

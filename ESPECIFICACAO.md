@@ -1029,3 +1029,10 @@ no `extensao-nutrium/README.md`):
 - **Ícone da aba do navegador** (07/12/2026): depois do login, o site lê a logo de Configurações (`report_logo`) e usa
   uma miniatura (64 px) como ícone da aba; a miniatura fica guardada no navegador (localStorage, só conveniência) para
   já aparecer na próxima abertura, inclusive na tela de login. Sem logo, fica o ícone padrão. Nada vai para o código.
+- **Questionários só contam consulta que aconteceu** (08/12/2026; caso real: consulta cancelada uma semana antes, que
+  só estava na planilha, fez uma paciente atendida há 124 dias aparecer como "primeiro após a consulta"). A "última
+  consulta" dos questionários (página e aviso da tela inicial) vem de `js/lib/attended.js`: consulta registrada no
+  software; ou marcada como Veio; ou evento da agenda do Google que já passou, não cancelado e sem faltou/cancelou/
+  remarcou; a planilha da Nutrium só vale para o período **antes do começo da agenda** (sem agenda: planilha menos as
+  canceladas conhecidas e as marcadas como faltou/cancelou/remarcou). `nutrium_slot_off` (usado no patient_overview)
+  passou a contar também "remarcou".

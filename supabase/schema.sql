@@ -323,7 +323,7 @@ create or replace function public.nutrium_slot_off(pid uuid, d date) returns boo
 language sql stable security invoker set search_path = public as $$
   select exists (
       select 1 from public.appointment_attendance t
-      where t.patient_id = pid and t.event_date = d and t.status in ('faltou', 'cancelou'))
+      where t.patient_id = pid and t.event_date = d and t.status in ('faltou', 'cancelou', 'remarcou'))
     or (exists (
           select 1 from public.calendar_snapshot c
           where c.patient_id = pid and c.event_date = d and c.cancelled_at is not null)

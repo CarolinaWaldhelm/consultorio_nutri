@@ -1,5 +1,6 @@
 // Aba Questionários: envios de hoje, modelos, log de envios e configurações de envio.
 import { html, useState, useEffect, useMemo, useRef } from '../lib/preact.js';
+import { attendedLastConsult } from '../lib/attended.js';
 import { supabase, run } from '../lib/db.js';
 import { fmtDate, daysBetween, todayISO, daysAgoLabel } from '../lib/util.js';
 import { loadAgenda, consultationEvents, matchEvent, windowDays } from '../lib/agenda.js';
@@ -19,15 +20,19 @@ export async function loadQuestionnaireData() {
   ]);
   const settings = Object.fromEntries(settingsRows.map((r) => [r.key, r.value]));
   let agendaPairs = [];
+  let events = null;
   try {
-    const events = await loadAgenda();
+    events = await loadAgenda();
     if (events) {
       const { from, to } = windowDays(7);
       agendaPairs = consultationEvents(events, from, to)
         .map((ev) => [ev.start, matchEvent(ev, patients).patient?.id]).filter(([, id]) => id);
     }
-  } catch { /* sem agenda: usa só a planilha */ }
-  return { patients, questionnaires, sends, settings, agendaPairs };
+  } catch { events = null; /* sem agenda: usa só a planilha */ }
+  // Questionários contam só consultas que aconteceram de verdade (consulta cancelada não vale como "última consulta").
+  const { last } = await attendedLastConsult(patients, events);
+  const qPatients = patients.map((p) => ({ ...p, last_consult_listed: p.last_consult, last_consult: last.get(p.id) || null }));
+  return { patients: qPatients, questionnaires, sends, settings, agendaPairs };
 }
 
 export function sendPlan(data) {
