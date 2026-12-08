@@ -831,3 +831,8 @@ h1 { font-size: 1.75rem; }
 /* Links */
 a { color: var(--primary); }
 a:hover { color: var(--primary-dark); }
+/* Questionários: rosca da taxa de resposta, com a % no meio */
+.donut-box { width: 220px; height: 220px; }
+.donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+.donut-center strong { font-family: Georgia, 'Times New Roman', serif; font-weight: 400; font-size: 2rem; color: var(--primary-dark); line-height: 1; }
+.donut-center span { font-size: .78rem; color: var(--muted); margin-top: 4px; }

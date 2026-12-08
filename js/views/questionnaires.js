@@ -1,6 +1,7 @@
 // Aba Questionários: envios de hoje, modelos, log de envios e configurações de envio.
 import { html, useState, useEffect, useMemo, useRef } from '../lib/preact.js';
 import { attendedLastConsult } from '../lib/attended.js';
+import { loadChart } from './charts.js';
 import { supabase, run } from '../lib/db.js';
 import { fmtDate, daysBetween, todayISO, daysAgoLabel } from '../lib/util.js';
 import { loadAgenda, consultationEvents, matchEvent, windowDays } from '../lib/agenda.js';
@@ -325,6 +326,37 @@ function PhoneRequest({ items, onSaved, onStop, onCopy, sent = {} }) {
 
 /** De todos os questionários enviados no período: % respondidos, % pendentes (no prazo) e % sem resposta (fecham 100%).
  *  A taxa por paciente fica só na ficha do paciente. */
+// Cores validadas (dataviz): verde = respondidos, âmbar = pendentes, terracota = sem resposta.
+const Q_PIE = ['#1a7f4e', '#d99a2b', '#b4532a'];
+/** Rosca da taxa de resposta, com a % de respondidos no meio. */
+function AnswerDonut({ counts, center }) {
+  const canvas = useRef(null);
+  useEffect(() => {
+    let chart = null, alive = true;
+    loadChart().then((Chart) => {
+      if (!alive || !canvas.current) return;
+      const names = ['Respondidos', 'Pendentes', 'Sem resposta'];
+      const total = counts.reduce((a, b) => a + b, 0);
+      chart = new Chart(canvas.current, {
+        type: 'doughnut',
+        data: { labels: names, datasets: [{ data: counts, backgroundColor: Q_PIE, borderColor: '#fff', borderWidth: 2 }] },
+        options: {
+          responsive: true, maintainAspectRatio: false, animation: false, cutout: '62%',
+          plugins: {
+            legend: { display: false },
+            tooltip: { backgroundColor: '#1f2a24', displayColors: false, callbacks: { title: () => '', label: (it) => `${names[it.dataIndex]}: ${it.raw} (${total ? Math.round((it.raw / total) * 100) : 0}%)` } },
+          },
+        },
+      });
+    });
+    return () => { alive = false; chart?.destroy(); };
+  }, [counts.join(',')]);
+  return html`<div class="pie-box donut-box">
+    <canvas ref=${canvas} role="img" aria-label=${`Taxa de resposta: ${center} respondidos`}></canvas>
+    <div class="donut-center"><strong>${center}</strong><span>respondidos</span></div>
+  </div>`;
+}
+
 function StatsCard({ data }) {
   const today = todayISO();
   const first = useMemo(() => data.sends.map((s) => dateOf(s.sent_at)).sort()[0] || today, [data]);
@@ -343,19 +375,19 @@ function StatsCard({ data }) {
       </div>
       ${st.total === 0 && html`<p class="muted">Nenhum envio neste período.</p>`}
       ${st.total > 0 && html`
-        <div class="stats">
-          <div class="stat stat-main" title="De todos os questionários enviados no período, quantos foram respondidos.">
-            <div class="stat-label">Respondidos</div><div class="stat-value">${pA}%</div>
-            <div class="stat-sub">${st.answered} de ${st.total} enviado(s)</div></div>
-          <div class="stat" title="Enviados há menos de 7 dias e ainda sem resposta: ainda podem responder.">
-            <div class="stat-label">Pendentes</div><div class="stat-value">${pP}%</div>
-            <div class="stat-sub">${st.open} ainda no prazo (menos de 7 dias)</div></div>
-          <div class="stat" title="Passaram 7 dias (ou o link venceu) sem resposta.">
-            <div class="stat-label">Sem resposta</div><div class="stat-value">${pS}%</div>
-            <div class="stat-sub">${noAnswer} sem resposta em 7 dias</div></div>
-          <div class="stat" title="Do momento em que o paciente abre o link até enviar as respostas (valor típico: metade preenche mais rápido, metade mais devagar).">
-            <div class="stat-label">Tempo para preencher</div><div class="stat-value small-value">${st.fillCount ? durationText(st.fillMedianHours) : '–'}</div>
-            <div class="stat-sub">${st.fillCount ? `de abrir o link a enviar · ${st.fillCount} resposta(s)` : 'conta a partir das próximas respostas'}</div></div>
+        <div class="pie-row">
+          <${AnswerDonut} counts=${[st.answered, st.open, noAnswer]} center=${pA + '%'} />
+          <div class="pie-legend">
+            <ul>
+              <li title="De todos os questionários enviados no período, quantos foram respondidos."><i style=${'background:' + Q_PIE[0]}></i><span>Respondidos</span><strong>${st.answered}</strong><span class="muted small">${pA}%</span></li>
+              <li title="Enviados há menos de 7 dias e ainda sem resposta: ainda podem responder."><i style=${'background:' + Q_PIE[1]}></i><span>Pendentes <span class="muted small">(menos de 7 dias)</span></span><strong>${st.open}</strong><span class="muted small">${pP}%</span></li>
+              <li title="Passaram 7 dias (ou o link venceu) sem resposta."><i style=${'background:' + Q_PIE[2]}></i><span>Sem resposta <span class="muted small">(7 dias ou mais)</span></span><strong>${noAnswer}</strong><span class="muted small">${pS}%</span></li>
+            </ul>
+            <p class="muted small" style="margin:0 0 10px">${st.total} questionário(s) enviado(s) no período.</p>
+            <div class="stat" style="max-width:260px" title="Do momento em que o paciente abre o link até enviar as respostas (valor típico: metade preenche mais rápido, metade mais devagar).">
+              <div class="stat-label">Tempo para preencher</div><div class="stat-value small-value">${st.fillCount ? durationText(st.fillMedianHours) : '–'}</div>
+              <div class="stat-sub">${st.fillCount ? `de abrir o link a enviar · ${st.fillCount} resposta(s)` : 'conta a partir das próximas respostas'}</div></div>
+          </div>
         </div>
         <p class="muted small">Contam todos os questionários enviados no período (inclusive as 2ª tentativas). A taxa de cada paciente fica na ficha dele.</p>`}
     </section>`;

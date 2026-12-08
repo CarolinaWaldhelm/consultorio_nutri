@@ -1036,3 +1036,7 @@ no `extensao-nutrium/README.md`):
   remarcou; a planilha da Nutrium só vale para o período **antes do começo da agenda** (sem agenda: planilha menos as
   canceladas conhecidas e as marcadas como faltou/cancelou/remarcou). `nutrium_slot_off` (usado no patient_overview)
   passou a contar também "remarcou".
+- **Rosca da taxa de resposta dos questionários** (08/12/2026): os quadradinhos Respondidos/Pendentes/Sem resposta
+  viraram uma **rosca** (verde = respondidos, âmbar = pendentes, terracota = sem resposta; cores validadas), com a % de
+  respondidos em destaque no meio e, ao lado, a legenda com número e % de cada parte, o total enviado no período e o
+  "Tempo para preencher". Mesmo seletor de período de antes.
