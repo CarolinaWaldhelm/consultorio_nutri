@@ -113,9 +113,10 @@ export function setImageOpts(value, id, { size, align }) {
   }).join('\n');
 }
 /** Estilo da imagem: largura escolhida (ou automática) e posição. maxH: altura máxima em mm (só no automático). */
-export function imageStyle(img, size, align, autoMaxMm) {
+export function imageStyle(img, size, align, autoMaxMm, scale = 1) {
   const ratio = img.width && img.height ? img.width / img.height : 4 / 3;
-  const width = /^\d+%$/.test(size || '') ? `min(${size}, ${(230 * ratio).toFixed(1)}mm)` : `min(100%, ${(autoMaxMm * ratio).toFixed(1)}mm)`;
+  let width = /^\d+%$/.test(size || '') ? `min(${size}, ${(230 * ratio).toFixed(1)}mm)` : `min(100%, ${(autoMaxMm * ratio).toFixed(1)}mm)`;
+  if (scale !== 1) width = `calc(${width} * ${scale.toFixed(4)})`; // PDF: imagem levemente reduzida para caber na folha
   const margin = align === 'centro' ? 'margin-left:auto;margin-right:auto' : align === 'direita' ? 'margin-left:auto;margin-right:0' : 'margin-left:0;margin-right:auto';
   return `width:${width};aspect-ratio:${ratio};${margin}`;
 }

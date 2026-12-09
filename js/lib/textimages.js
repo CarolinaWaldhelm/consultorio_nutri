@@ -45,3 +45,45 @@ export const cachedTextImage = (id) => cache.get(id) || null;
 export function imageIds(text) {
   return [...String(text || '').matchAll(/\[imagem:([0-9a-f-]{36})(?:\|[^\]]*)?\]/gi)].map((m) => m[1]);
 }
+
+/** Linhas da imagem onde dá para cortar sem atravessar nenhum desenho ou texto: faixas horizontais de uma cor só
+ *  (o fundo entre os quadros de um infográfico, por exemplo). Devolve posições de 0 a 1 (do topo até o pé), guardadas
+ *  na própria imagem para não calcular de novo. Usado pelo PDF para dividir uma imagem alta entre duas folhas. */
+export async function imageCuts(img) {
+  if (img.cuts) return img.cuts;
+  try {
+    const el = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = img.data; });
+    const W = 160, H = Math.max(1, Math.round((el.naturalHeight / el.naturalWidth) * W));
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(el, 0, 0, W, H);
+    const px = ctx.getImageData(0, 0, W, H).data;
+    // Linha "lisa": quase todos os pontos com a mesma cor (tolera pequenas sujeiras e o ruído do JPEG).
+    const quiet = [];
+    for (let y = 0; y < H; y++) {
+      let r = 0, g = 0, b = 0;
+      for (let x = 0; x < W; x++) { const k = (y * W + x) * 4; r += px[k]; g += px[k + 1]; b += px[k + 2]; }
+      r /= W; g /= W; b /= W;
+      let off = 0;
+      for (let x = 0; x < W; x++) {
+        const k = (y * W + x) * 4;
+        if (Math.abs(px[k] - r) + Math.abs(px[k + 1] - g) + Math.abs(px[k + 2] - b) > 30) off++;
+      }
+      quiet.push(off <= W * 0.02);
+    }
+    // Faixas lisas com pelo menos ~1% da altura: corta no meio delas (longe das pontas da imagem).
+    const minBand = Math.max(2, Math.round(H * 0.008));
+    const cuts = [];
+    for (let y = 0; y < H;) {
+      if (!quiet[y]) { y++; continue; }
+      let e = y;
+      while (e < H && quiet[e]) e++;
+      const mid = (y + e) / 2 / H;
+      if (e - y >= minBand && mid > 0.06 && mid < 0.94) cuts.push(mid);
+      y = e;
+    }
+    img.cuts = cuts;
+  } catch (_) { img.cuts = []; }
+  return img.cuts;
+}

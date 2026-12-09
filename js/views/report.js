@@ -10,7 +10,7 @@ import { Modal } from './common.js';
 import { MARKER, markerOf, labGroup, labOrder, referenceFor, referenceStatus, ageAt } from '../lib/labs.js';
 import { MetricChart, WIDE as WIDE_CHART } from './charts.js';
 import { lineType, inline, imageStyle } from '../lib/richtext.js';
-import { loadTextImages, imageIds } from '../lib/textimages.js';
+import { loadTextImages, imageIds, imageCuts } from '../lib/textimages.js';
 import { seriesOf, fmtNum, composition, fatDeltaText } from './body.js';
 
 function bodySeries(measurements) {
@@ -101,14 +101,24 @@ function Report({ data, parts, message, brand, images = new Map() }) {
   const add = (key, el, opts = {}) => blocks.push({ key, el, ...opts });
   const h2 = (color, text) => html`<h2 class="rpt-h2"><i style=${'background:' + color}></i>${text}</h2>`;
   // Linha do texto: imagem (tamanho já conhecido, para medir a folha antes de carregar) ou texto formatado.
-  const lineEl = (ln) => {
+  // piece = pedaço da imagem nesta folha ({ f0, f1 } de 0 a 1, do topo ao pé) e redução (s), quando ela foi
+  // dividida entre duas folhas ou reduzida um pouco para caber (ver paginate).
+  const lineEl = (ln, piece) => {
     if (ln.type === 'img') {
       const im = images.get(ln.id);
       if (!im) return html`<div class="rl muted">(imagem)</div>`;
-      return html`<div class="rl rl-img"><img src=${im.data} alt="" style=${imageStyle(im, ln.size, ln.align, 65)} /></div>`;
+      const st = imageStyle(im, ln.size, ln.align, 65, piece?.s || 1);
+      if (!piece || (piece.f0 === 0 && piece.f1 === 1)) return html`<div class="rl rl-img"><img data-img src=${im.data} alt="" style=${st} /></div>`;
+      const span = piece.f1 - piece.f0, ratio = im.width && im.height ? im.width / im.height : 4 / 3;
+      const round = `border-radius:${piece.f0 > 0 ? 0 : 6}px ${piece.f0 > 0 ? 0 : 6}px ${piece.f1 < 1 ? 0 : 6}px ${piece.f1 < 1 ? 0 : 6}px`;
+      return html`<div class=${'rl rl-img' + (piece.f0 > 0 ? ' piece-top' : '') + (piece.f1 < 1 ? ' piece-bottom' : '')}>
+        <div class="rl-crop" style=${st.replace(/aspect-ratio:[^;]+/, 'aspect-ratio:' + (ratio / span).toFixed(5)) + ';' + round}>
+          <img src=${im.data} alt="" style=${`top:${(-piece.f0 / span * 100).toFixed(4)}%;height:${(100 / span).toFixed(4)}%`} />
+        </div></div>`;
     }
     return html`<div class=${'rl rl-' + ln.type}>${inline(ln.text)}</div>`;
   };
+  const imgOf = (ln) => (ln.type === 'img' ? images.get(ln.id) || null : null);
   // Gráficos de 2 em 2 por linha; um gráfico com muitos registros (largo) fica sozinho na linha dele.
   const chartRows = (list, color, keyPrefix) => {
     const chart = (x) => html`<${MetricChart} key=${x.key} label=${x.label} unit=${x.unit || ''} points=${x.points} color=${color} />`;
@@ -155,9 +165,9 @@ function Report({ data, parts, message, brand, images = new Map() }) {
     lines.forEach((ln, k) => {
       const first = k === 0, lastLn = k === lines.length - 1;
       add('combo-' + k, null, {
-        keepNext: ln.keep && !lastLn, cutPad: first && lastLn ? 0 : CUT, cont: !first && !ln.gap,
-        render: (pageTop, pageEnd) => html`<div style=${ln.gaps > 1 && !pageTop ? `padding-top:${(ln.gaps * 1.55).toFixed(2)}em` : ''} class=${'rpt-combo' + (first ? ' first' : ' cont') + (lastLn ? ' last' : '') + (ln.gap ? ' gap' : '')
-          + (!first && pageTop ? ' cut-top' : '') + (!lastLn && pageEnd ? ' cut-bottom' : '')}>${first && lastCombo && html`<div class="rpt-combo-date">Consulta de ${fmtDate(lastCombo.date)}</div>`}${lineEl(ln)}</div>`,
+        keepNext: ln.keep && !lastLn, cutPad: first && lastLn ? 0 : CUT, cont: !first && !ln.gap, img: imgOf(ln),
+        render: (pageTop, pageEnd, piece) => html`<div style=${ln.gaps > 1 && !pageTop ? `padding-top:${(ln.gaps * 1.55).toFixed(2)}em` : ''} class=${'rpt-combo' + (first ? ' first' : ' cont') + (lastLn ? ' last' : '') + (ln.gap ? ' gap' : '')
+          + (!first && pageTop ? ' cut-top' : '') + (!lastLn && pageEnd ? ' cut-bottom' : '')}>${first && lastCombo && html`<div class="rpt-combo-date">Consulta de ${fmtDate(lastCombo.date)}</div>`}${lineEl(ln, piece)}</div>`,
       });
     });
   }
@@ -174,8 +184,10 @@ function Report({ data, parts, message, brand, images = new Map() }) {
       }
       add('rec-t-' + r.id, html`<div class="rpt-rec-title">${r.title}</div>`, { keepNext: true });
       const lines = textLines(r.body);
-      lines.forEach((ln, k) => add('rec-' + r.id + '-' + k, html`<div style=${ln.gaps ? `padding-top:${(ln.gaps * 1.55).toFixed(2)}em` : ''} class=${'rpt-rec-body' + (k === lines.length - 1 ? ' last' : '')}>${lineEl(ln)}</div>`,
-        { keepNext: ln.keep && k < lines.length - 1, cont: k > 0 && !ln.gap }));
+      lines.forEach((ln, k) => add('rec-' + r.id + '-' + k, null, {
+        keepNext: ln.keep && k < lines.length - 1, cont: k > 0 && !ln.gap, img: imgOf(ln),
+        render: (_top, _end, piece) => html`<div style=${ln.gaps ? `padding-top:${(ln.gaps * 1.55).toFixed(2)}em` : ''} class=${'rpt-rec-body' + (k === lines.length - 1 ? ' last' : '')}>${lineEl(ln, piece)}</div>`,
+      }));
     });
   }
   if (parts.questions && (data.responses || []).length > 0) {
@@ -265,13 +277,17 @@ function Report({ data, parts, message, brand, images = new Map() }) {
     if (pages || !measure.current) return;
     const root = measure.current;
     // Blocos comuns: cada um no seu quadro; linhas de exame: medidas todas dentro de uma tabela só (como saem na folha).
-    const plain = [...root.querySelectorAll(':scope > [data-b]')].map((e) => e.getBoundingClientRect().height);
+    const plainEls = [...root.querySelectorAll(':scope > [data-b]')];
+    const plain = plainEls.map((e) => e.getBoundingClientRect().height);
+    const plainImg = plainEls.map((e) => e.querySelector('img[data-img]')?.getBoundingClientRect().height || 0);
     const trs = [...root.querySelectorAll('[data-rows] tbody > tr')].map((e) => e.getBoundingClientRect().height);
     let pi = 0, ri = 0;
+    const imgHs = blocks.map((b) => (b.row ? 0 : plainImg[pi++]));
+    pi = 0;
     const hs = blocks.map((b) => (b.row ? trs[ri++] : plain[pi++]));
     const theadH = root.querySelector('[data-rows] thead')?.getBoundingClientRect().height || 0;
     const sigH = root.querySelector('[data-sig]')?.getBoundingClientRect().height || 0;
-    setPages(paginate(blocks, hs, theadH, sigH));
+    setPages(paginate(blocks, hs, theadH, sigH, imgHs));
   });
 
   if (!pages) {
@@ -287,10 +303,10 @@ function Report({ data, parts, message, brand, images = new Map() }) {
   const renderBlocks = (idx) => {
     const out = [];
     for (let k = 0; k < idx.length; k++) {
-      const b = blocks[idx[k]];
-      if (!b.row) { out.push(html`<div class="rpt-block" key=${b.key}>${b.render ? b.render(k === 0, k === idx.length - 1) : b.el}</div>`); continue; }
+      const e = idx[k], b = blocks[ix(e)], piece = typeof e === 'number' ? undefined : e;
+      if (!b.row) { out.push(html`<div class="rpt-block" key=${b.key}>${b.render ? b.render(k === 0, k === idx.length - 1, piece) : b.el}</div>`); continue; }
       const rows = [];
-      while (k < idx.length && blocks[idx[k]].row) { rows.push(blocks[idx[k]].el); k++; }
+      while (k < idx.length && blocks[ix(idx[k])].row) { rows.push(blocks[ix(idx[k])].el); k++; }
       k--;
       out.push(html`<div class="rpt-block"><table class="rpt-table">${cols}${thead}<tbody>${rows}</tbody></table></div>`);
     }
@@ -334,18 +350,51 @@ function textLines(text) {
   return out;
 }
 
-/** Distribui os blocos nas folhas. Devolve [[índices da folha 1], [folha 2], …]. */
-function paginate(blocks, hs, theadH, sigH) {
+/** Item de uma folha: o número do bloco, ou { i, f0, f1, s } quando é um pedaço (ou uma versão reduzida) de imagem. */
+const ix = (e) => (typeof e === 'number' ? e : e.i);
+const SHRINK = 0.82;   // a imagem pode ser reduzida até 18% para caber no espaço que sobra na folha
+const PIECE_MIN = 30 * MM; // pedaço de imagem que fica no pé da folha: pelo menos 3 cm
+const REST_MIN = 20 * MM;  // e o que continua na folha seguinte: pelo menos 2 cm
+
+/** Distribui os blocos nas folhas. Devolve [[itens da folha 1], [folha 2], …].
+ *  Imagem que não cabe no espaço que sobra: (1) se faltar pouco, é reduzida um pouco; (2) se tiver uma faixa lisa
+ *  (fundo entre os quadros de um infográfico), é dividida ali, continuando na folha seguinte; (3) senão vai inteira
+ *  para a folha seguinte, como antes. Imagem maior que uma folha inteira é dividida (ou reduzida, se não tiver onde cortar). */
+function paginate(blocks, hs, theadH, sigH, imgHs = []) {
   const pages = [[]];
   let used = 0;
   const cur = () => pages[pages.length - 1];
-  const prevIsRow = () => { const p = cur(); return p.length > 0 && blocks[p[p.length - 1]].row; };
+  const prevIsRow = () => { const p = cur(); return p.length > 0 && blocks[ix(p[p.length - 1])].row; };
   const cost = (i, afterRow) => hs[i] + (blocks[i].row && !afterRow ? theadH : 0);
+  const cutsOf = (i) => (blocks[i].img && blocks[i].img.cuts) || [];
+  // Menor espaço em que a imagem consegue começar nesta folha (reduzida, ou só o primeiro pedaço).
+  const imgStart = (i) => {
+    const ih = imgHs[i], extra = hs[i] - ih;
+    const c = cutsOf(i).find((c) => c * ih >= PIECE_MIN && (1 - c) * ih >= REST_MIN);
+    return extra + Math.min(ih * SHRINK, c ? c * ih : Infinity);
+  };
+  const placeImage = (i, h) => {
+    const ih = imgHs[i], extra = h - ih;
+    let f0 = 0;
+    for (;;) {
+      const rem = AVAIL - used - extra, left = (1 - f0) * ih;
+      if (left <= rem) { cur().push(f0 ? { i, f0, f1: 1, s: 1 } : i); used += left + extra; return; }
+      if (!f0 && left * SHRINK <= rem) { cur().push({ i, f0: 0, f1: 1, s: rem / left }); used = AVAIL; return; }
+      const c = cutsOf(i).filter((c) => c > f0 && (c - f0) * ih <= rem && (c - f0) * ih >= PIECE_MIN && (1 - c) * ih >= REST_MIN).pop();
+      if (c !== undefined) { cur().push({ i, f0, f1: c, s: 1 }); pages.push([]); used = 0; f0 = c; continue; }
+      if (cur().length) { pages.push([]); used = 0; continue; }
+      // Folha vazia e mesmo assim não cabe (e não há onde cortar): reduz para caber na folha.
+      cur().push({ i, f0, f1: 1, s: rem / left }); used = AVAIL; return;
+    }
+  };
   for (let i = 0; i < blocks.length; i++) {
     let h = cost(i, prevIsRow());
+    if (blocks[i].img && imgHs[i] && used + h + (blocks[i].cutPad || 0) > AVAIL) { placeImage(i, h + (blocks[i].cutPad || 0)); continue; }
     // Títulos (de seção, de grupo) não ficam sozinhos no pé da folha: vão juntos até o primeiro bloco de conteúdo.
     let need = h;
-    for (let j = i; blocks[j].keepNext && j + 1 < blocks.length; j++) need += cost(j + 1, !!blocks[j].row);
+    for (let j = i; blocks[j].keepNext && j + 1 < blocks.length; j++) {
+      need += blocks[j + 1].img && imgHs[j + 1] ? Math.min(cost(j + 1, false), imgStart(j + 1)) : cost(j + 1, !!blocks[j].row);
+    }
     // Pedaços de quadro (Combinados): se a folha virar aqui, o quadro ganha um respiro para fechar/reabrir.
     const pad = blocks[i].cutPad || 0;
     if (cur().length && used + need + pad > AVAIL) { pages.push([]); used = 0; h = cost(i, false) + pad; }
@@ -363,7 +412,7 @@ function paginate(blocks, hs, theadH, sigH) {
     const last = cur();
     let h = used;
     const take = () => { const i = prev.pop(); last.unshift(i); h += hs[i]; };
-    while (prev.length > 1) {
+    while (prev.length > 1 && typeof prev[prev.length - 1] === 'number' && typeof last[0] !== 'object') {
       const head = last.length ? blocks[last[0]] : null;
       const more = h - used < 10 * MM || (head && head.cont && h < 80 * MM) || blocks[prev[prev.length - 1]].keepNext;
       if (!more) break;
@@ -438,6 +487,7 @@ export function ReportModal({ data, onClose }) {
           const texts = [...(data.consultations || []).map((c) => c.anamnesis?.combinados || ''), ...(data.recs || []).map((r) => r.body || ''), ...(data.combos || []).map((r) => r.body || '')];
           let images = new Map();
           try { images = await loadTextImages(texts.flatMap(imageIds)); } catch (_) { /* sem as imagens */ }
+          await Promise.all([...images.values()].map(imageCuts)); // onde cada imagem pode ser dividida entre folhas
           printReport({ data, parts, message: message.trim(), brand: brand || {}, images }); onClose();
         }}>🖨️ Gerar PDF</button>
       </div>

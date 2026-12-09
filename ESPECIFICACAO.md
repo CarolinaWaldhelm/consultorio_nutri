@@ -965,6 +965,12 @@ no `extensao-nutrium/README.md`):
   (Automático · Pequena 30% · Média 50% · Grande 75% · Largura toda) e **posição** (⬅ esquerda · ↔ centro · ➡ direita).
   A escolha fica na própria marca: `[imagem:ID|50%|centro]`. PDF e tela de Recomendações respeitam (a largura é da
   área do texto; altura proporcional, com limite para não passar da folha).
+- **Imagens no fim da folha do PDF** (09/12/2026): quando uma imagem não cabe no espaço que sobra na folha, o PDF
+  tenta, nesta ordem: (1) **reduzir** até 18% para caber; (2) **dividir** a imagem numa faixa lisa (o fundo entre os
+  quadros de um infográfico, sem atravessar desenho ou texto), com pelo menos 3 cm no pé da folha e 2 cm na seguinte,
+  continuando o resto no topo da próxima folha; (3) se não houver onde cortar (uma foto, por exemplo), ela vai inteira
+  para a folha seguinte, como antes. Imagem mais alta que uma folha inteira também é dividida (ou reduzida). As faixas
+  são achadas no navegador na hora de gerar o PDF (`imageCuts` em `js/lib/textimages.js`).
 - **Combinados prontos** (05/12/2026, igual às Recomendações): aba **Combinados** no menu (tabela `recommendations`
   com `kind = 'combinado'`), com título, categoria, busca, texto formatado/imagens e chave **Ativa/Inativa**. Na lateral
   esquerda da ficha, abaixo de Recomendações, o quadro **🤝 Combinados** lista os ativos com uma chave por paciente
