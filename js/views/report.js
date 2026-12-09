@@ -6,7 +6,7 @@ import { fmtDate, todayISO, latestOf, classifyBMI, ageFrom } from '../lib/util.j
 import { METRICS } from '../lib/metrics.js';
 import { bmi } from '../lib/energy.js';
 import { dateOf } from '../lib/questionnaires.js';
-import { Modal } from './common.js';
+import { Modal, AutoText } from './common.js';
 import { MARKER, markerOf, labGroup, labOrder, referenceFor, referenceStatus, ageAt } from '../lib/labs.js';
 import { MetricChart, WIDE as WIDE_CHART } from './charts.js';
 import { lineType, inline, imageStyle } from '../lib/richtext.js';
@@ -54,7 +54,7 @@ function firstDate(data) {
 
 const sign = (n, digits = 1) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmtNum(Math.abs(n), digits)}`;
 
-function Report({ data, parts, message, brand, images = new Map() }) {
+function Report({ data, parts, message, brand, images = new Map(), edits = {} }) {
   const { patient, measurements } = data;
   const age = ageFrom(patient.birth_date);
   const w = latestOf(measurements, 'peso');
@@ -150,13 +150,9 @@ function Report({ data, parts, message, brand, images = new Map() }) {
     if (body.length) chartRows(body.map(({ m, points }) => ({ key: m.key, label: m.label, unit: m.unit, points })), C.green, 'bc');
     else add('b-none', html`<p class="rpt-muted">Ainda não há medidas suficientes para os gráficos.</p>`);
   }
-  // Combinados da última consulta (campo "Combinados / Conduta" da anamnese).
-  const lastCombo = [...(data.consultations || [])].sort((a, b) => b.date.localeCompare(a.date)).find((c) => c.anamnesis?.combinados?.trim());
-  // + combinados prontos ligados para este paciente na lateral da ficha: só o texto (sem o título), emendados com uma
-  // quebra de linha, como se fosse um texto único.
-  const chosenCombos = (data.combos || []).filter((r) => (data.patientRecs || []).some((x) => x.recommendation_id === r.id))
-    .sort((a, b) => (a.category || '~').localeCompare(b.category || '~') || a.title.localeCompare(b.title));
-  const comboText = [lastCombo?.anamnesis.combinados.trim(), ...chosenCombos.map((r) => r.body.trim())].filter(Boolean).join('\n');
+  const { lastCombo, text: baseCombo } = comboOf(data);
+  // Ajustes feitos só para este PDF (janela do relatório): trocam o texto sem mudar os textos prontos.
+  const comboText = edits.combo ?? baseCombo;
   if (parts.combinados && comboText) {
     add('h-combo', h2(C.olive, 'Combinados'), { keepNext: true });
     // Um bloco por linha: o que não couber continua na folha seguinte (em vez de pular o texto inteiro).
@@ -172,8 +168,7 @@ function Report({ data, parts, message, brand, images = new Map() }) {
     });
   }
   // Recomendações ligadas para este paciente na lateral da ficha (sempre entram, sem opção no PDF).
-  const chosenRecs = (data.recs || []).filter((r) => (data.patientRecs || []).some((x) => x.recommendation_id === r.id))
-    .sort((a, b) => (a.category || '~').localeCompare(b.category || '~') || a.title.localeCompare(b.title));
+  const chosenRecs = chosenRecsOf(data).map((r) => (edits.recs?.[r.id] != null ? { ...r, body: edits.recs[r.id] } : r));
   if (chosenRecs.length) {
     add('h-recs', h2(C.blue, 'Recomendações'), { keepNext: true });
     // Título + parágrafos em blocos separados: um texto longo pode continuar na folha seguinte sem ser cortado.
@@ -422,6 +417,69 @@ function paginate(blocks, hs, theadH, sigH, imgHs = []) {
   return pages;
 }
 
+/** Combinados do PDF: texto da última consulta + combinados prontos ligados na ficha (só o texto, sem o título,
+ *  emendados com uma quebra de linha, como se fosse um texto único). */
+function comboOf(data) {
+  const lastCombo = [...(data.consultations || [])].sort((a, b) => b.date.localeCompare(a.date)).find((c) => c.anamnesis?.combinados?.trim());
+  const chosen = (data.combos || []).filter((r) => (data.patientRecs || []).some((x) => x.recommendation_id === r.id))
+    .sort((a, b) => (a.category || '~').localeCompare(b.category || '~') || a.title.localeCompare(b.title));
+  return { lastCombo, text: [lastCombo?.anamnesis.combinados.trim(), ...chosen.map((r) => r.body.trim())].filter(Boolean).join('\n') };
+}
+/** Recomendações ligadas para este paciente na lateral da ficha (sempre entram no PDF). */
+function chosenRecsOf(data) {
+  return (data.recs || []).filter((r) => (data.patientRecs || []).some((x) => x.recommendation_id === r.id))
+    .sort((a, b) => (a.category || '~').localeCompare(b.category || '~') || a.title.localeCompare(b.title));
+}
+
+/** "✏️ Ajustar textos só neste PDF": troca rápida de palavras (ex.: juntas → juntos) em todos os textos e edição de
+ *  cada texto. Vale só para este PDF; os textos prontos e a consulta não mudam. */
+function PdfTextEdits({ data, parts, edits, setEdits }) {
+  const [open, setOpen] = useState(false);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [note, setNote] = useState('');
+  const recs = chosenRecsOf(data);
+  const combo = parts.combinados ? comboOf(data).text : '';
+  if (!combo && !recs.length) return null;
+  const comboNow = edits.combo ?? combo;
+  const recNow = (r) => edits.recs?.[r.id] ?? r.body;
+  const changed = edits.combo != null || Object.keys(edits.recs || {}).length > 0;
+  function replaceAll() {
+    if (!from.trim()) return;
+    // Palavra inteira; respeita maiúscula no começo (Juntas → Juntos).
+    const esc = from.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`(^|[^\\p{L}])(${esc})(?![\\p{L}])`, 'giu');
+    let n = 0;
+    const rep = (t) => t.replace(re, (_m, pre, w) => { n++; const cap = w[0] !== w[0].toLowerCase(); return pre + (cap ? to.charAt(0).toUpperCase() + to.slice(1) : to); });
+    const next = { recs: { ...(edits.recs || {}) } };
+    if (combo) { const t = rep(comboNow); if (t !== comboNow) next.combo = t; else if (edits.combo != null) next.combo = edits.combo; }
+    else if (edits.combo != null) next.combo = edits.combo;
+    for (const r of recs) { const t = rep(recNow(r)); if (t !== recNow(r)) next.recs[r.id] = t; }
+    setEdits(next);
+    setNote(n ? `✓ ${n} troca${n > 1 ? 's' : ''} feita${n > 1 ? 's' : ''}.` : `Não achei “${from.trim()}” nos textos.`);
+  }
+  return html`
+    <div class="pdf-edits">
+      <button type="button" class="btn btn-sm" onClick=${() => setOpen(!open)}>${open ? '▾' : '▸'} ✏️ Ajustar textos só neste PDF${changed ? ' (com ajustes)' : ''}</button>
+      ${open && html`
+        <p class="muted small">Mude o que precisar (ex.: “juntas” → “juntos” para um paciente homem). Vale só para este PDF:
+          os textos prontos e a consulta continuam iguais.</p>
+        <div class="pdf-replace">
+          <span class="small">Trocar</span>
+          <input value=${from} onInput=${(e) => setFrom(e.target.value)} placeholder="juntas" aria-label="Palavra a trocar" />
+          <span class="small">por</span>
+          <input value=${to} onInput=${(e) => setTo(e.target.value)} placeholder="juntos" aria-label="Nova palavra" onKeyDown=${(e) => e.key === 'Enter' && replaceAll()} />
+          <button type="button" class="btn btn-sm btn-primary" onClick=${replaceAll} disabled=${!from.trim()}>Trocar em todos</button>
+          ${note && html`<span class="small">${note}</span>`}
+        </div>
+        ${combo && html`<label class="field"><span class="field-label">Combinados</span>
+          <${AutoText} rich images rows=${4} value=${comboNow} onInput=${(v) => setEdits({ ...edits, combo: v })} /></label>`}
+        ${recs.map((r) => html`<label class="field" key=${r.id}><span class="field-label">Recomendação: ${r.title}</span>
+          <${AutoText} rich images rows=${3} value=${recNow(r)} onInput=${(v) => setEdits({ ...edits, recs: { ...(edits.recs || {}), [r.id]: v } })} /></label>`)}
+        ${changed && html`<button type="button" class="link-btn small" onClick=${() => { setEdits({}); setNote(''); }}>Desfazer os ajustes</button>`}`}
+    </div>`;
+}
+
 /** Folha A4 sem margens do navegador: as margens, o rodapé e o número da página são desenhados pelo relatório
  * (e, sem margem, o navegador também não põe o cabeçalho/rodapé automático com data e título). */
 function pageStyle() {
@@ -458,6 +516,7 @@ export function ReportModal({ data, onClose }) {
     || (data.combos || []).some((r) => (data.patientRecs || []).some((x) => x.recommendation_id === r.id));
   const [parts, setParts] = useState({ combinados: hasCombo, body: true, labs: (data.labResults || []).length > 0, questions: (data.responses || []).length > 0 });
   const [message, setMessage] = useState('');
+  const [edits, setEdits] = useState({});
   const toggle = (k) => setParts({ ...parts, [k]: !parts[k] });
   // Logo e dados do rodapé: lidos na hora (podem ter sido salvos em Configurações depois de abrir a ficha).
   const [brand, setBrand] = useState(null);
@@ -477,6 +536,7 @@ export function ReportModal({ data, onClose }) {
       <label class="checkbox-line"><input type="checkbox" checked=${parts.combinados} disabled=${!hasCombo} onChange=${() => toggle('combinados')} /> Combinados (da última consulta e os ligados na ficha)${hasCombo ? '' : ' (nenhum)'}</label>
       <label class="checkbox-line"><input type="checkbox" checked=${parts.questions} onChange=${() => toggle('questions')} /> Questionários semanais (uma resposta: a resposta completa; várias: gráficos e as respostas escritas de cada data)</label>
       <label class="checkbox-line"><input type="checkbox" checked=${parts.labs} onChange=${() => toggle('labs')} /> Exames laboratoriais (tabela com o último resultado e o anterior)</label>
+      <${PdfTextEdits} data=${data} parts=${parts} edits=${edits} setEdits=${setEdits} />
       <label class="field" style="margin-top:12px"><span class="field-label">Mensagem para o paciente (opcional)</span>
         <textarea rows="3" value=${message} onInput=${(e) => setMessage(e.target.value)} placeholder="Ex.: Parabéns pela evolução neste mês!"></textarea>
       </label>
@@ -484,11 +544,12 @@ export function ReportModal({ data, onClose }) {
         <button class="btn" onClick=${onClose}>Cancelar</button>
         <button class="btn btn-primary" disabled=${!brand} onClick=${async () => {
           // Imagens coladas nos combinados e nas recomendações: carregadas antes, para as folhas serem medidas certo.
-          const texts = [...(data.consultations || []).map((c) => c.anamnesis?.combinados || ''), ...(data.recs || []).map((r) => r.body || ''), ...(data.combos || []).map((r) => r.body || '')];
+          const texts = [...(data.consultations || []).map((c) => c.anamnesis?.combinados || ''), ...(data.recs || []).map((r) => r.body || ''), ...(data.combos || []).map((r) => r.body || ''),
+            edits.combo || '', ...Object.values(edits.recs || {})];
           let images = new Map();
           try { images = await loadTextImages(texts.flatMap(imageIds)); } catch (_) { /* sem as imagens */ }
           await Promise.all([...images.values()].map(imageCuts)); // onde cada imagem pode ser dividida entre folhas
-          printReport({ data, parts, message: message.trim(), brand: brand || {}, images }); onClose();
+          printReport({ data, parts, message: message.trim(), brand: brand || {}, images, edits }); onClose();
         }}>🖨️ Gerar PDF</button>
       </div>
     <//>`;

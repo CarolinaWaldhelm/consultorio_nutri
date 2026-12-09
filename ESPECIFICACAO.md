@@ -1057,3 +1057,7 @@ no `extensao-nutrium/README.md`):
   `patient_recommendations`). **🖨️ Gerar prescrição** junta os ligados (título em negrito + texto) numa janela onde dá
   para ajustar o texto e a data só para este paciente, e imprime uma **folha separada** do relatório, com o mesmo
   cabeçalho e assinatura/carimbo do pedido de exames (`printDocument` em `examreq.js`). Não entra no PDF do relatório.
+- **Ajustar textos só neste PDF** (09/12/2026): na janela do relatório, **✏️ Ajustar textos só neste PDF** abre os
+  Combinados e cada recomendação ligada, já prontos, para editar à mão, e uma troca rápida **Trocar [juntas] por
+  [juntos] → Trocar em todos** (palavra inteira, mantém a maiúscula do começo). Vale só para aquele PDF: os textos
+  prontos e a consulta não mudam. "Desfazer os ajustes" volta ao original.

@@ -841,3 +841,8 @@ a:hover { color: var(--primary-dark); }
 .donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
 .donut-center strong { font-family: Georgia, 'Times New Roman', serif; font-weight: 400; font-size: 2rem; color: var(--primary-dark); line-height: 1; }
 .donut-center span { font-size: .78rem; color: var(--muted); margin-top: 4px; }
+/* Relatório: ajustar textos só neste PDF */
+.pdf-edits { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.pdf-edits .field { margin-top: 8px; }
+.pdf-replace { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+.pdf-replace input { width: 130px; }
