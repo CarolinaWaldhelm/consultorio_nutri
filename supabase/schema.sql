@@ -269,6 +269,8 @@ alter table public.appointment_reminders add column if not exists response_prefs
 -- Por onde o lembrete foi mandado (o mesmo lembrete pode ir pelos dois): ✉️ Nutrium e/ou 📲 WhatsApp
 alter table public.appointment_reminders add column if not exists nutrium_at timestamptz;
 alter table public.appointment_reminders add column if not exists whatsapp_at timestamptz;
+-- Como confirmou: pelo link do lembrete (vazio) ou 'mensagem' (respondeu por mensagem; marcado por ela)
+alter table public.appointment_reminders add column if not exists response_via text;
 
 -- Comparecimento marcado pela nutricionista (sem marcação, conta "veio" se houver consulta registrada no dia)
 create table if not exists public.appointment_attendance (

@@ -10,6 +10,28 @@ import { syncSnapshot, cancelledEvents } from '../lib/snapshot.js';
 import { ErrorBox, Loading, CopyName } from './common.js';
 import { deliverNutrium } from '../lib/nutriumext.js';
 
+/** Resposta do lembrete + "💬 Confirmou por mensagem": quem não clicou no link e respondeu por mensagem (WhatsApp/Nutrium)
+ *  conta como confirmado nas estatísticas, marcado como "por mensagem" (coluna response_via), com Desfazer. */
+function ManualConfirm({ row, onChange }) {
+  const [busy, setBusy] = useState(false);
+  const byMsg = row.response === 'confirmado' && row.response_via === 'mensagem';
+  async function save(on) {
+    setBusy(true);
+    const v = on ? { response: 'confirmado', response_via: 'mensagem', responded_at: new Date().toISOString() } : { response: null, response_via: null, responded_at: null };
+    try { await run(supabase.from('appointment_reminders').update(v).eq('id', row.id)); }
+    catch (err) {
+      if (!/response_via/.test(err?.message || '')) { setBusy(false); alert(err.message || String(err)); return; }
+      const { response_via, ...rest } = v; // banco ainda sem a coluna: marca só como confirmado
+      await run(supabase.from('appointment_reminders').update(rest).eq('id', row.id));
+    }
+    setBusy(false);
+    onChange();
+  }
+  if (byMsg) return html`<div class="small manual-confirm">💬 por mensagem <button class="link-btn" disabled=${busy} onClick=${() => save(false)}>desfazer</button></div>`;
+  if (row.response) return null;
+  return html`<div><button class="btn btn-sm btn-ghost manual-confirm" disabled=${busy} title="A pessoa confirmou respondendo a mensagem (sem clicar no link)" onClick=${() => save(true)}>💬 Confirmou por mensagem</button></div>`;
+}
+
 // Dia (em São Paulo) de um horário salvo.
 const spDay = (ts) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date(ts));
 
@@ -207,6 +229,7 @@ export function ApptRemindersTab({ data, reload }) {
                   ${RESPONSE_LABEL[ev.sentRow.response || null]}
                   ${ev.sentRow.response === 'remarcar' && ev.sentRow.response_prefs && html`<div class="resp-prefs">🗓️ ${prefsText(ev.sentRow.response_prefs)}</div>`}
                   ${ev.sentRow.response_note ? html`<${PatientNote} text=${ev.sentRow.response_note} />` : ''}
+                  <${ManualConfirm} row=${ev.sentRow} onChange=${load} />
                 </td>
                 <td class="row-actions"><span class="badge badge-green">✓ Enviado</span>
                   ${ev.sentRow.nutrium_at ? html`<span class="chan" title="Mandado pela Nutrium">✉️ ${fmtDate(spDay(ev.sentRow.nutrium_at)).slice(0, 5)}</span>` : ''}
@@ -347,6 +370,7 @@ function TodayCard({ data }) {
                     ${r ? RESPONSE_LABEL[r.response || null] : html`<span class="muted">sem lembrete enviado</span>`}
                     ${r?.response === 'remarcar' && r.response_prefs && html`<div class="resp-prefs">🗓️ ${prefsText(r.response_prefs)}</div>`}
                     ${r?.response_note ? html`<${PatientNote} text=${r.response_note} />` : ''}
+                    ${r && !ev.cancelled && html`<${ManualConfirm} row=${r} onChange=${loadNow} />`}
                   </td>
                   <td class="attend-cell">
                     ${!ev.patient ? html`<span class="muted small">vincule para marcar</span>`

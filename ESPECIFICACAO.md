@@ -1061,3 +1061,7 @@ no `extensao-nutrium/README.md`):
   Combinados e cada recomendação ligada, já prontos, para editar à mão, e uma troca rápida **Trocar [juntas] por
   [juntos] → Trocar em todos** (palavra inteira, mantém a maiúscula do começo). Vale só para aquele PDF: os textos
   prontos e a consulta não mudam. "Desfazer os ajustes" volta ao original.
+- **Confirmou por mensagem** (09/12/2026): em Lembretes de consulta (lista de envio e Consultas de hoje), lembrete
+  enviado e sem resposta ganha o botão **💬 Confirmou por mensagem**: grava `response = 'confirmado'` e
+  `response_via = 'mensagem'` (coluna nova em `appointment_reminders`). Conta como confirmado nas estatísticas;
+  aparece "✅ Confirmou · 💬 por mensagem" com **desfazer**.
