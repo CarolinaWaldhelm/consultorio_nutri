@@ -214,6 +214,10 @@ alter table public.recommendations add constraint recommendations_kind_check che
 -- Recomendação disponível para escolher na ficha do paciente (botão Ativa / Inativa na aba Recomendações)
 alter table public.recommendations add column if not exists active boolean not null default true;
 
+-- Textos prontos que viram documento (botão Ativo / Inativo na aba Textos prontos): com "exame" no título → pedido de
+-- exames; os outros → quadro "Prescrições" da ficha (folha de prescrição separada do relatório).
+alter table public.recommendations add column if not exists doc_active boolean not null default false;
+
 -- Recomendações escolhidas para cada paciente (quadro "Recomendações do paciente" na ficha)
 create table if not exists public.patient_recommendations (
   id                 uuid primary key default gen_random_uuid(),

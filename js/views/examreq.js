@@ -11,14 +11,19 @@ import { loadTextImages, imageIds } from '../lib/textimages.js';
 
 const BRAND_KEYS = ['report_logo', 'report_name', 'report_title', 'report_crn', 'report_instagram', 'report_contact', 'signature_stamp'];
 
-/** Textos prontos de exames (título com "exame"); os da aba Textos prontos vêm primeiro. */
+/** Texto pronto de pedido de exames: tem "exame" no título. */
+export const isExamTitle = (title) => norm(title || '').includes('exame');
+
+/** Textos prontos de exames (título com "exame"); se algum estiver ativo na aba Textos prontos, só os ativos.
+ *  Os da aba Textos prontos vêm primeiro. */
 async function examTexts() {
-  const rows = await run(supabase.from('recommendations').select('id, kind, title, body').order('title'));
-  return rows.filter((r) => norm(r.title).includes('exame'))
+  const rows = (await run(supabase.from('recommendations').select('*').order('title'))).filter((r) => isExamTitle(r.title));
+  const on = rows.filter((r) => r.kind === 'texto' && r.doc_active);
+  return (on.length ? on : rows)
     .sort((a, b) => (a.kind === 'texto' ? 0 : 1) - (b.kind === 'texto' ? 0 : 1) || a.title.localeCompare(b.title));
 }
 
-function ExamSheet({ brand, patient, text, date }) {
+function ExamSheet({ brand, patient, text, date, kicker = 'Pedido de exames', plain = false }) {
   const meta = [brand.report_title, brand.report_crn && `CRN ${brand.report_crn}`].filter(Boolean).join(' · ');
   const contact = [brand.report_instagram, brand.report_contact].filter(Boolean).join(' · ');
   return html`
@@ -26,7 +31,7 @@ function ExamSheet({ brand, patient, text, date }) {
       <header class="rpt-head">
         ${brand.report_logo && html`<img class="rpt-logo" src=${brand.report_logo} alt="" />`}
         <div class="rpt-head-text">
-          <div class="rpt-kicker">Pedido de exames</div>
+          <div class="rpt-kicker">${kicker}</div>
           <h1 class="rpt-name">${patient.name}</h1>
           <div class="rpt-meta">Data: ${fmtDate(date)}</div>
         </div>
@@ -37,7 +42,7 @@ function ExamSheet({ brand, patient, text, date }) {
         const parsed = parseExamText(text);
         const first = parsed.find((x) => x.kind === 'group' || x.kind === 'item');
         const last = [...parsed].reverse().find((x) => x.kind === 'item');
-        if (!first || !last) return html`<div class="exreq-body"><${RichText} text=${text} /></div>`;
+        if (plain || !first || !last) return html`<div class="exreq-body"><${RichText} text=${text} /></div>`;
         return html`<div class="exreq-body">
           <${RichText} text=${lines.slice(0, first.i).join('\n')} />
           <div class="exreq-cols">${(() => {
@@ -61,6 +66,11 @@ function ExamSheet({ brand, patient, text, date }) {
 
 /** Abre a impressão da folha do pedido (o navegador oferece "Salvar como PDF"). */
 export async function printExamRequest({ patient, text, date = todayISO() }) {
+  return printDocument({ patient, text, date, kicker: 'Pedido de exames' });
+}
+
+/** Folha avulsa com o mesmo cabeçalho e assinatura do pedido de exames (usada também na Prescrição). */
+export async function printDocument({ patient, text, date = todayISO(), kicker, plain = false }) {
   const rows = await run(supabase.from('app_settings').select('*').in('key', BRAND_KEYS)).catch(() => []);
   const brand = Object.fromEntries(rows.map((r) => [r.key, r.value]));
   try { await loadTextImages(imageIds(text)); } catch (_) { /* sem as imagens */ }
@@ -68,11 +78,11 @@ export async function printExamRequest({ patient, text, date = todayISO() }) {
   style.textContent = '@page { size: A4; margin: 0; }';
   document.head.appendChild(style);
   const oldTitle = document.title;
-  document.title = `Pedido de exames - ${patient.name} - ${fmtDate(date).replace(/\//g, '-')}`;
+  document.title = `${kicker} - ${patient.name} - ${fmtDate(date).replace(/\//g, '-')}`;
   let root = document.getElementById('print-root');
   if (!root) { root = document.createElement('div'); root.id = 'print-root'; document.body.appendChild(root); }
   document.body.classList.add('printing');
-  render(html`<${ExamSheet} brand=${brand} patient=${patient} text=${text} date=${date} />`, root);
+  render(html`<${ExamSheet} brand=${brand} patient=${patient} text=${text} date=${date} kicker=${kicker} plain=${plain} />`, root);
   const done = () => {
     document.body.classList.remove('printing');
     render(null, root);

@@ -15,7 +15,7 @@ import { QuestionnaireCard } from './patientq.js';
 import { LabsCard } from './labs.js';
 import { ReportModal } from './report.js';
 import { PatientRecs } from './patientrecs.js';
-import { ExamRequestFlow, isExamPending, examState, saveExamState } from './examreq.js';
+import { ExamRequestFlow, isExamPending, examState, saveExamState, isExamTitle } from './examreq.js';
 
 export function PatientPage({ id }) {
   const [data, setData] = useState(null);
@@ -40,14 +40,16 @@ export function PatientPage({ id }) {
         run(supabase.from('questionnaires').select('*')),
         run(supabase.from('lab_exams').select('*').eq('patient_id', id).order('date', { ascending: false })),
         run(supabase.from('lab_results').select('*').eq('patient_id', id).order('date', { ascending: false })),
-        run(supabase.from('recommendations').select('*').in('kind', ['recomendacao', 'combinado']).order('title')).catch(() => []),
+        run(supabase.from('recommendations').select('*').in('kind', ['recomendacao', 'combinado', 'texto']).order('title')).catch(() => []),
         run(supabase.from('patient_recommendations').select('*').eq('patient_id', id)).catch(() => []),
       ]);
       const settings = Object.fromEntries(settingsRows.map((r) => [r.key, r.value]));
       // Recomendações e combinados prontos vêm da mesma tabela (kind); a ligação com o paciente também é a mesma.
       const recs = recsAll.filter((r) => (r.kind || 'recomendacao') === 'recomendacao');
       const combos = recsAll.filter((r) => r.kind === 'combinado');
-      setData({ patient, consultations, appointments, measurements, calculations, settings, responses, sends, questionnaires, labExams, labResults, recs, combos, patientRecs });
+      // Prescrições: textos prontos (menos o pedido de exames), escolhidos por paciente como as recomendações.
+      const rxTexts = recsAll.filter((r) => r.kind === 'texto' && !isExamTitle(r.title));
+      setData({ patient, consultations, appointments, measurements, calculations, settings, responses, sends, questionnaires, labExams, labResults, recs, combos, rxTexts, patientRecs });
     } catch (err) {
       setError(err);
     }
@@ -114,6 +116,8 @@ export function PatientPage({ id }) {
     <div class="patient-layout">
     <aside class="patient-side">
       <${PatientRecs} patientId=${id} patientName=${patient.name} recs=${data.recs || []} selected=${data.patientRecs || []}
+        onChange=${(patientRecs) => setData((d) => ({ ...d, patientRecs }))} />
+      <${PatientRecs} kind="prescricao" patientId=${id} patientName=${patient.name} recs=${data.rxTexts || []} selected=${data.patientRecs || []}
         onChange=${(patientRecs) => setData((d) => ({ ...d, patientRecs }))} />
     </aside>
     <div class="patient-main">

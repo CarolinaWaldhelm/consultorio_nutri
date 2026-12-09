@@ -621,6 +621,7 @@ h1 .copy-name, h2 .copy-name { font-size: .8rem; font-weight: 400; vertical-alig
 .patient-main { min-width: 0; }
 .patient-side { position: sticky; top: 76px; max-height: calc(100vh - 90px); overflow-y: auto; padding-top: 34px; }
 .patient-side .card { margin-bottom: 0; }
+.patient-side .card + .card { margin-top: 12px; }
 .prec-search { width: 100%; padding: 6px 10px; font-size: .88rem; margin-bottom: 6px; }
 .prec-count { display: flex; justify-content: space-between; align-items: center; color: var(--muted); margin-bottom: 6px; }
 .prec-cat { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--primary-dark); font-weight: 700; margin: 10px 0 4px; }

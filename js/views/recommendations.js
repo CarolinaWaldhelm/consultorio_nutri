@@ -6,6 +6,7 @@ import { norm } from '../lib/util.js';
 import { copyOrShow } from '../lib/prompts.js';
 import { RichText, toPlain } from '../lib/richtext.js';
 import { Modal, Field, ErrorBox, Loading, AutoText } from './common.js';
+import { isExamTitle } from './examreq.js';
 
 const KINDS = {
   recomendacao: {
@@ -17,6 +18,7 @@ const KINDS = {
     bodyPh: 'Escreva aqui exatamente o que você quer mandar.',
   },
   texto: {
+    docSwitch: true,
     title: 'Textos prontos', one: 'texto pronto', newLabel: '+ Novo texto pronto',
     search: '🔍 Buscar (ex.: boas-vindas, exames, horários…)',
     empty: 'Guarde os textos que você cola sempre (mensagem de boas-vindas, pedido de exames, orientações de agendamento…) e depois é só copiar.',
@@ -41,7 +43,7 @@ const KINDS = {
 };
 
 // Abas para onde um texto pode ser movido (campo "Onde fica" do editor).
-const WHERE = [['recomendacao', 'Recomendações (vão para a ficha e o PDF)'], ['combinado', 'Combinados (vão para a ficha e o PDF)'], ['texto', 'Textos prontos (só para copiar)'], ['conduta', 'Condutas (anotações suas)']];
+const WHERE = [['recomendacao', 'Recomendações (vão para a ficha e o PDF)'], ['combinado', 'Combinados (vão para a ficha e o PDF)'], ['texto', 'Textos prontos (para copiar; ativos viram prescrição ou pedido de exames)'], ['conduta', 'Condutas (anotações suas)']];
 
 // Aviso quando o banco ainda não tem a coluna "active" (falta rodar o supabase/schema.sql de novo).
 const SCHEMA_KIND_MSG = 'Para usar Textos prontos, falta atualizar o banco: rode no SQL Editor do Supabase o trecho que eu mandei (constraint recommendations_kind_check). Depois aperte Ctrl + Shift + R.';
@@ -84,6 +86,16 @@ export function RecommendationsPage({ kind = 'recomendacao' }) {
       load();
     }
   }
+  // Textos prontos: Ativo = vira documento (com "exame" no título → pedido de exames; os outros → Prescrições da ficha).
+  async function toggleDoc(r) {
+    const doc_active = !r.doc_active;
+    setItems((l) => l.map((x) => (x.id === r.id ? { ...x, doc_active } : x)));
+    try { await run(supabase.from('recommendations').update({ doc_active }).eq('id', r.id)); }
+    catch (err) {
+      setError(/doc_active/.test(err?.message || '') ? new Error(SCHEMA_MSG) : err);
+      load();
+    }
+  }
   async function remove(r) {
     if (!confirm(`Apagar ${K.fem ? 'a' : 'o'} ${K.one} "${r.title}"?`)) return;
     try { await run(supabase.from('recommendations').delete().eq('id', r.id)); load(); } catch (err) { setError(err); }
@@ -97,6 +109,8 @@ export function RecommendationsPage({ kind = 'recomendacao' }) {
     </div>
     <${ErrorBox} error=${error} />
     ${K.switch && items && items.length > 0 && !('active' in items[0]) && html`<div class="alert">⚠️ ${SCHEMA_MSG}</div>`}
+    ${K.docSwitch && items && items.length > 0 && !('doc_active' in items[0]) && html`<div class="alert">⚠️ ${SCHEMA_MSG}</div>`}
+    ${K.docSwitch && html`<p class="muted small">Ligue <strong>Ativo</strong> nos textos que viram documento: o que tem “exame” no título vira o${' '}<strong>pedido de exames</strong>; os outros (magnésio, melatonina, vitaminas…) aparecem no quadro${' '}<strong>💊 Prescrições</strong>${' '}da ficha, para gerar a folha de prescrição. Os inativos (boas-vindas, mensagens…) ficam só para copiar.</p>`}
     <section class="card rec-toolbar">
       <input type="search" class="rec-search" placeholder=${K.search} value=${q} onInput=${(e) => setQ(e.target.value)} aria-label=${'Buscar ' + K.one} />
       ${categories.length > 0 && html`
@@ -134,6 +148,11 @@ export function RecommendationsPage({ kind = 'recomendacao' }) {
                   title=${r.active === false ? 'Inativa: não aparece para escolher na ficha do paciente.' : 'Ativa: aparece para escolher na ficha do paciente.'}>
                   <input type="checkbox" class="switch" checked=${r.active !== false} onChange=${() => toggleActive(r)} />
                   <span>${r.active === false ? 'Inativa' : 'Ativa'}</span>
+                </label>`}
+                ${K.docSwitch && html`<label class=${'rec-switch' + (r.doc_active ? '' : ' off')}
+                  title=${r.doc_active ? 'Ativo: ' + (isExamTitle(r.title) ? 'é o seu pedido de exames.' : 'aparece em Prescrições, na ficha do paciente.') : 'Inativo: só para copiar.'}>
+                  <input type="checkbox" class="switch" checked=${!!r.doc_active} onChange=${() => toggleDoc(r)} />
+                  <span>${r.doc_active ? (isExamTitle(r.title) ? 'Ativo · 🧪 Pedido de exames' : 'Ativo · 💊 Prescrição') : 'Inativo'}</span>
                 </label>`}
                 <button class=${'btn btn-sm ' + (copied === r.id ? 'btn-primary' : '')} onClick=${() => copy(r)}>${copied === r.id ? '✓ Copiado' : '📋 Copiar'}</button>
                 <button class="btn btn-sm btn-ghost" onClick=${() => setEditing(r)}>✏️ Editar</button>

@@ -1049,3 +1049,11 @@ no `extensao-nutrium/README.md`):
 - **"Por mês" com um campo só** (08/12/2026): no seletor de período (`usePeriod`), "Por mês" mostra **uma lista** com os
   meses que têm dados (nos questionários, os meses em que houve envio), do mais recente ao mais antigo ("Dezembro de
   2026"…); escolhe-se um mês e pronto (saiu o "de … até …").
+
+- **Prescrições** (09/12/2026): na aba **Textos prontos**, cada texto tem a chave **Ativo / Inativo** (coluna
+  `recommendations.doc_active`, padrão inativo). Ativo com “exame” no título → é o texto do **pedido de exames** (se
+  houver algum ativo, o pedido usa só os ativos). Os outros ativos (magnésio, melatonina, vitaminas…) aparecem no quadro
+  **💊 Prescrições** da lateral da ficha, abaixo de Recomendações, com uma chave por paciente (mesma tabela
+  `patient_recommendations`). **🖨️ Gerar prescrição** junta os ligados (título em negrito + texto) numa janela onde dá
+  para ajustar o texto e a data só para este paciente, e imprime uma **folha separada** do relatório, com o mesmo
+  cabeçalho e assinatura/carimbo do pedido de exames (`printDocument` em `examreq.js`). Não entra no PDF do relatório.
