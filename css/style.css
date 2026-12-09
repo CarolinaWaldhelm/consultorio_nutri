@@ -846,3 +846,6 @@ a:hover { color: var(--primary-dark); }
 .pdf-edits .field { margin-top: 8px; }
 .pdf-replace { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
 .pdf-replace input { width: 130px; }
+.manual-confirm-btn { font-size: .72rem; color: var(--muted); padding: 0; margin-top: 2px; text-decoration: underline dotted; }
+.manual-confirm-btn:hover { color: var(--primary); }
+.manual-confirm { font-size: .72rem; color: var(--muted); }

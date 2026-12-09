@@ -29,7 +29,7 @@ function ManualConfirm({ row, onChange }) {
   }
   if (byMsg) return html`<div class="small manual-confirm">💬 por mensagem <button class="link-btn" disabled=${busy} onClick=${() => save(false)}>desfazer</button></div>`;
   if (row.response) return null;
-  return html`<div><button class="btn btn-sm btn-ghost manual-confirm" disabled=${busy} title="A pessoa confirmou respondendo a mensagem (sem clicar no link)" onClick=${() => save(true)}>💬 Confirmou por mensagem</button></div>`;
+  return html`<div><button class="link-btn manual-confirm-btn" disabled=${busy} title="A pessoa confirmou respondendo a mensagem (sem clicar no link)" onClick=${() => save(true)}>💬 confirmou por msg</button></div>`;
 }
 
 // Dia (em São Paulo) de um horário salvo.
