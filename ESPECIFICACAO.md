@@ -1065,3 +1065,6 @@ no `extensao-nutrium/README.md`):
   enviado e sem resposta ganha o botão **💬 Confirmou por mensagem**: grava `response = 'confirmado'` e
   `response_via = 'mensagem'` (coluna nova em `appointment_reminders`). Conta como confirmado nas estatísticas;
   aparece "✅ Confirmou · 💬 por mensagem" com **desfazer**.
+- **Filtros de período dos questionários** (10/12/2026): nas estatísticas, além de 30 dias · 90 dias · Por mês ·
+  Desde o início, há **Intervalo** (de / até, por dia). Na lista **Questionários enviados**: **Hoje** (padrão) ·
+  **Escolher dia** (abre em ontem) · **Mês** (lista dos meses com envios) · **Tudo**.

@@ -9,7 +9,7 @@ import {
   planSends, consultSoonIds, newToken, formLink, channelColumn, sendStatus, fillMessage, whatsappUrl, whatsappNumber, dateOf, responseStats, durationLabel, durationText,
   DEFAULT_FREQUENCY, DEFAULT_START_DATE, DEFAULT_MESSAGE, QUESTION_TYPES, secondTryIds,
 } from '../lib/questionnaires.js';
-import { Modal, Field, ErrorBox, Loading, AutoText, usePaged, CopyName, usePeriod } from './common.js';
+import { Modal, Field, ErrorBox, Loading, AutoText, usePaged, CopyName, usePeriod, monthFull } from './common.js';
 import { deliverNutrium } from '../lib/nutriumext.js';
 
 export async function loadQuestionnaireData() {
@@ -396,14 +396,16 @@ function StatsCard({ data }) {
 }
 
 const STATUS_FILTERS = [['todos', 'Todos'], ['respondido', '🟢 Respondidos'], ['pendente', '🟡 Pendentes'], ['vencido', '⚪ Sem resposta']];
-const WHEN_FILTERS = [['hoje', 'Hoje'], ['7', '7 dias'], ['30', '30 dias'], ['all', 'Tudo']];
+const WHEN_FILTERS = [['hoje', 'Hoje'], ['dia', 'Escolher dia'], ['mes', 'Mês'], ['all', 'Tudo']];
 const statusOf = (s) => (sendStatus(s) === 'sem_resposta' ? 'vencido' : sendStatus(s));
 
 /** Questionários já enviados, com filtro de situação e de período. "📋 Copiar de novo" para os pendentes. */
 function SentList({ data }) {
   const [viewing, setViewing] = useState(null);
   const [status, setStatus] = useState('todos');
-  const [when, setWhen] = useState('7');
+  const [when, setWhen] = useState('hoje');
+  const [day, setDay] = useState(() => { const d = new Date(todayISO() + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); }); // ontem
+  const [ym, setYm] = useState(todayISO().slice(0, 7));
   const [copied, setCopied] = useState(null);
   const [patch, setPatch] = useState({}); // envios atualizados agora (canal), sem recarregar
   const [phones, setPhones] = useState({}); // telefones digitados agora
@@ -412,14 +414,19 @@ function SentList({ data }) {
   const qById = useMemo(() => new Map(data.questionnaires.map((q) => [q.id, q])), [data]);
   const today = todayISO();
   const message = data.settings.whatsapp_message || DEFAULT_MESSAGE;
-  const inWhen = (s) => when === 'all' || (when === 'hoje' ? dateOf(s.sent_at) === today : daysBetween(dateOf(s.sent_at), today) < Number(when));
+  // Meses com envios (mais recente primeiro), para a lista do filtro "Mês".
+  const sendMonths = useMemo(() => [...new Set([today.slice(0, 7), ...data.sends.map((s) => dateOf(s.sent_at).slice(0, 7))])].sort().reverse(), [data]);
+  const inWhen = (s) => {
+    const d = dateOf(s.sent_at);
+    return when === 'all' ? true : when === 'hoje' ? d === today : when === 'dia' ? d === day : d.slice(0, 7) === ym;
+  };
   const sends = data.sends.map((x) => (patch[x.id] ? { ...x, ...patch[x.id] } : x));
   const inPeriod = sends.filter(inWhen);
   const secondIds = useMemo(() => secondTryIds(data.sends), [data]);
   const matches = (x, k) => (k === 'todos' ? true : statusOf(x) === k);
   const count = (k) => inPeriod.filter((x) => matches(x, k)).length;
   const rows = inPeriod.filter((x) => matches(x, status));
-  const [shown, more] = usePaged(rows, status + when);
+  const [shown, more] = usePaged(rows, status + when + day + ym);
 
   // Mandar de novo o mesmo link (não é envio novo), anotando o canal: ✉️ Nutrium ou 📲 WhatsApp.
   async function sendAgain(s, p, via) {
@@ -452,7 +459,11 @@ function SentList({ data }) {
     <section class="card">
       <div class="card-title-row">
         <h2 class="card-title">📋 Questionários enviados <span class="muted small">(${rows.length})</span></h2>
-        <div class="seg">${WHEN_FILTERS.map(([k, l]) => html`<button class=${when === k ? 'on' : ''} onClick=${() => setWhen(k)}>${l}</button>`)}</div>
+        <div class="period-pick">
+          <div class="seg">${WHEN_FILTERS.map(([k, l]) => html`<button class=${when === k ? 'on' : ''} onClick=${() => setWhen(k)}>${l}</button>`)}</div>
+          ${when === 'dia' && html`<span class="period-months"><input type="date" value=${day} max=${today} onChange=${(e) => e.target.value && setDay(e.target.value)} aria-label="Dia" /></span>`}
+          ${when === 'mes' && html`<span class="period-months"><select value=${ym} onChange=${(e) => setYm(e.target.value)} aria-label="Mês">${sendMonths.map((m) => html`<option value=${m}>${monthFull(m)}</option>`)}</select></span>`}
+        </div>
       </div>
       <div class="seg" style="margin-bottom:8px">${STATUS_FILTERS.map(([k, l]) => html`<button class=${status === k ? 'on' : ''} onClick=${() => setStatus(k)}>${l} (${count(k)})</button>`)}</div>
       <${ErrorBox} error=${phoneErr} />
