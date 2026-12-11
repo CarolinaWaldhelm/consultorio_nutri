@@ -347,14 +347,13 @@ function textLines(text) {
 
 /** Item de uma folha: o número do bloco, ou { i, f0, f1, s } quando é um pedaço (ou uma versão reduzida) de imagem. */
 const ix = (e) => (typeof e === 'number' ? e : e.i);
-const SHRINK = 0.82;   // a imagem pode ser reduzida até 18% para caber no espaço que sobra na folha
 const PIECE_MIN = 30 * MM; // pedaço de imagem que fica no pé da folha: pelo menos 3 cm
 const REST_MIN = 20 * MM;  // e o que continua na folha seguinte: pelo menos 2 cm
 
 /** Distribui os blocos nas folhas. Devolve [[itens da folha 1], [folha 2], …].
- *  Imagem que não cabe no espaço que sobra: (1) se faltar pouco, é reduzida um pouco; (2) se tiver uma faixa lisa
- *  (fundo entre os quadros de um infográfico), é dividida ali, continuando na folha seguinte; (3) senão vai inteira
- *  para a folha seguinte, como antes. Imagem maior que uma folha inteira é dividida (ou reduzida, se não tiver onde cortar). */
+ *  Imagem que não cabe no espaço que sobra (nunca é reduzida, a pedido dela): (1) se tiver uma faixa lisa (fundo entre
+ *  os quadros de um infográfico), é dividida ali, continuando na folha seguinte; (2) senão vai inteira para a folha
+ *  seguinte. Imagem maior que uma folha inteira é dividida (ou reduzida, se não tiver onde cortar). */
 function paginate(blocks, hs, theadH, sigH, imgHs = []) {
   const pages = [[]];
   let used = 0;
@@ -362,11 +361,11 @@ function paginate(blocks, hs, theadH, sigH, imgHs = []) {
   const prevIsRow = () => { const p = cur(); return p.length > 0 && blocks[ix(p[p.length - 1])].row; };
   const cost = (i, afterRow) => hs[i] + (blocks[i].row && !afterRow ? theadH : 0);
   const cutsOf = (i) => (blocks[i].img && blocks[i].img.cuts) || [];
-  // Menor espaço em que a imagem consegue começar nesta folha (reduzida, ou só o primeiro pedaço).
+  // Menor espaço em que a imagem consegue começar nesta folha (só o primeiro pedaço).
   const imgStart = (i) => {
     const ih = imgHs[i], extra = hs[i] - ih;
     const c = cutsOf(i).find((c) => c * ih >= PIECE_MIN && (1 - c) * ih >= REST_MIN);
-    return extra + Math.min(ih * SHRINK, c ? c * ih : Infinity);
+    return extra + (c ? c * ih : ih);
   };
   const placeImage = (i, h) => {
     const ih = imgHs[i], extra = h - ih;
@@ -374,7 +373,6 @@ function paginate(blocks, hs, theadH, sigH, imgHs = []) {
     for (;;) {
       const rem = AVAIL - used - extra, left = (1 - f0) * ih;
       if (left <= rem) { cur().push(f0 ? { i, f0, f1: 1, s: 1 } : i); used += left + extra; return; }
-      if (!f0 && left * SHRINK <= rem) { cur().push({ i, f0: 0, f1: 1, s: rem / left }); used = AVAIL; return; }
       const c = cutsOf(i).filter((c) => c > f0 && (c - f0) * ih <= rem && (c - f0) * ih >= PIECE_MIN && (1 - c) * ih >= REST_MIN).pop();
       if (c !== undefined) { cur().push({ i, f0, f1: c, s: 1 }); pages.push([]); used = 0; f0 = c; continue; }
       if (cur().length) { pages.push([]); used = 0; continue; }
