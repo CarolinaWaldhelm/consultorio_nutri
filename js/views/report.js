@@ -137,7 +137,7 @@ function Report({ data, parts, message, brand, images = new Map(), edits = {} })
     </header>
     ${dots}`);
   if (message) add('msg', html`<div class="rpt-message">${message}</div>`);
-  // Ordem das seções (pedido da nutricionista): composição corporal, combinados, recomendações, questionários, exames.
+  // Ordem das seções (pedido da nutricionista): composição corporal, combinados, questionários, recomendações e exames por último.
   if (parts.body) {
     add('h-body', h2(C.terra, 'Composição corporal'), { keepNext: true });
     if (tiles.length) add('tiles', html`<div class="rpt-tiles">${tiles.map((t) => html`
@@ -165,24 +165,6 @@ function Report({ data, parts, message, brand, images = new Map(), edits = {} })
         render: (pageTop, pageEnd, piece) => html`<div style=${ln.gaps > 1 && !pageTop ? `padding-top:${(ln.gaps * 1.55).toFixed(2)}em` : ''} class=${'rpt-combo' + (first ? ' first' : ' cont') + (lastLn ? ' last' : '') + (ln.gap ? ' gap' : '')
           + (!first && pageTop ? ' cut-top' : '') + (!lastLn && pageEnd ? ' cut-bottom' : '')}>${first && lastCombo && html`<div class="rpt-combo-date">Consulta de ${fmtDate(lastCombo.date)}</div>`}${lineEl(ln, piece)}</div>`,
       });
-    });
-  }
-  // Recomendações ligadas para este paciente na lateral da ficha (sempre entram, sem opção no PDF).
-  const chosenRecs = chosenRecsOf(data).map((r) => (edits.recs?.[r.id] != null ? { ...r, body: edits.recs[r.id] } : r));
-  if (chosenRecs.length) {
-    add('h-recs', h2(C.blue, 'Recomendações'), { keepNext: true });
-    // Título + parágrafos em blocos separados: um texto longo pode continuar na folha seguinte sem ser cortado.
-    // Separadas pela categoria que ela definiu na aba Recomendações (ex.: Doenças/Condições, Sono, Suplementação).
-    chosenRecs.forEach((r, i) => {
-      if (i === 0 || (chosenRecs[i - 1].category || '') !== (r.category || '')) {
-        add('rec-cat-' + r.id, html`<div class="rpt-rec-cat">${r.category || 'Outras'}</div>`, { keepNext: true });
-      }
-      add('rec-t-' + r.id, html`<div class="rpt-rec-title">${r.title}</div>`, { keepNext: true });
-      const lines = textLines(r.body);
-      lines.forEach((ln, k) => add('rec-' + r.id + '-' + k, null, {
-        keepNext: ln.keep && k < lines.length - 1, cont: k > 0 && !ln.gap, img: imgOf(ln),
-        render: (_top, _end, piece) => html`<div style=${ln.gaps ? `padding-top:${(ln.gaps * 1.55).toFixed(2)}em` : ''} class=${'rpt-rec-body' + (k === lines.length - 1 ? ' last' : '')}>${lineEl(ln, piece)}</div>`,
-      }));
     });
   }
   if (parts.questions && (data.responses || []).length > 0) {
@@ -246,6 +228,24 @@ function Report({ data, parts, message, brand, images = new Map(), edits = {} })
     }
   }
 
+  // Recomendações ligadas para este paciente na lateral da ficha (sempre entram, sem opção no PDF).
+  const chosenRecs = chosenRecsOf(data).map((r) => (edits.recs?.[r.id] != null ? { ...r, body: edits.recs[r.id] } : r));
+  if (chosenRecs.length) {
+    add('h-recs', h2(C.blue, 'Recomendações'), { keepNext: true });
+    // Título + parágrafos em blocos separados: um texto longo pode continuar na folha seguinte sem ser cortado.
+    // Separadas pela categoria que ela definiu na aba Recomendações (ex.: Doenças/Condições, Sono, Suplementação).
+    chosenRecs.forEach((r, i) => {
+      if (i === 0 || (chosenRecs[i - 1].category || '') !== (r.category || '')) {
+        add('rec-cat-' + r.id, html`<div class="rpt-rec-cat">${r.category || 'Outras'}</div>`, { keepNext: true });
+      }
+      add('rec-t-' + r.id, html`<div class="rpt-rec-title">${r.title}</div>`, { keepNext: true });
+      const lines = textLines(r.body);
+      lines.forEach((ln, k) => add('rec-' + r.id + '-' + k, null, {
+        keepNext: ln.keep && k < lines.length - 1, cont: k > 0 && !ln.gap, img: imgOf(ln),
+        render: (_top, _end, piece) => html`<div style=${ln.gaps ? `padding-top:${(ln.gaps * 1.55).toFixed(2)}em` : ''} class=${'rpt-rec-body' + (k === lines.length - 1 ? ' last' : '')}>${lineEl(ln, piece)}</div>`,
+      }));
+    });
+  }
   if (parts.labs && labs.length > 0) {
     add('h-labs', h2(C.blue, 'Exames laboratoriais'), { keepNext: true });
     const cell = (x, r) => {
