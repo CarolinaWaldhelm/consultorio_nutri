@@ -1071,3 +1071,7 @@ no `extensao-nutrium/README.md`):
 - **Consulta remarcada no mesmo dia** (14/12/2026): o lembrete já enviado é o mesmo (mesmo link), então ao abrir
   Lembretes de consulta, se o horário da agenda mudou, o `event_time` do lembrete é atualizado para o novo (a página
   do link mostra o horário guardado) e a resposta anterior volta para "sem resposta" (era para o horário antigo).
+- **Retorno: novos campos** (14/12/2026): no painel do retorno, depois de Objetivo, **Mudanças no corpo**
+  (`mudancas_corpo`: mudanças percebidas no último mês); e logo depois do botão do pedido de exames, **Observações
+  sobre exames** (`exames_obs`, mesmo campo da primeira consulta: "vai mandar pelo WhatsApp", "faz semana que vem"…).
+  Entram também no texto do dia, no histórico e no pedido de resumo para a IA (que leem a lista de campos).
