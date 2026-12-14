@@ -1068,3 +1068,6 @@ no `extensao-nutrium/README.md`):
 - **Filtros de período dos questionários** (10/12/2026): nas estatísticas, além de 30 dias · 90 dias · Por mês ·
   Desde o início, há **Intervalo** (de / até, por dia). Na lista **Questionários enviados**: **Hoje** (padrão) ·
   **Escolher dia** (abre em ontem) · **Mês** (lista dos meses com envios) · **Tudo**.
+- **Consulta remarcada no mesmo dia** (14/12/2026): o lembrete já enviado é o mesmo (mesmo link), então ao abrir
+  Lembretes de consulta, se o horário da agenda mudou, o `event_time` do lembrete é atualizado para o novo (a página
+  do link mostra o horário guardado) e a resposta anterior volta para "sem resposta" (era para o horário antigo).

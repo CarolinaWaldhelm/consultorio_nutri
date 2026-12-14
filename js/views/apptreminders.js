@@ -72,6 +72,16 @@ export function ApptRemindersTab({ data, reload }) {
         loadDayAppointments(date, data.patients),
         run(supabase.from('appointment_reminders').select('*').eq('event_date', date)),
       ]);
+      // Consulta remarcada para outro horário no mesmo dia: o lembrete já enviado continua sendo o mesmo (mesmo link),
+      // então o horário guardado nele é atualizado para o novo (a página do link mostra o horário guardado). A resposta
+      // anterior era para o horário antigo: volta para "sem resposta".
+      const byKey = new Map(sent.map((r) => [r.event_key, r]));
+      for (const ev of list) {
+        const r = byKey.get(`${ev.uid || ev.key}|${ev.start}`);
+        if (!r || (r.event_time || null) === (ev.time || null)) continue;
+        const fix = { event_time: ev.time || null, response: null, response_note: null, response_prefs: null, responded_at: null };
+        try { await run(supabase.from('appointment_reminders').update(fix).eq('id', r.id)); Object.assign(r, fix); } catch (_) { /* tenta na próxima vez */ }
+      }
       setDay({ source, list, sent });
     } catch (err) {
       setError(err);
