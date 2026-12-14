@@ -6,7 +6,7 @@ import { html, render, useEffect, useState } from '../lib/preact.js';
 import { supabase, run } from '../lib/db.js';
 import { fmtDate, todayISO, daysBetween, norm } from '../lib/util.js';
 import { RichText, lineType } from '../lib/richtext.js';
-import { Modal } from './common.js';
+import { Modal, AutoText } from './common.js';
 import { loadTextImages, imageIds } from '../lib/textimages.js';
 
 const BRAND_KEYS = ['report_logo', 'report_name', 'report_title', 'report_crn', 'report_instagram', 'report_contact', 'signature_stamp'];
@@ -132,7 +132,7 @@ export function ExamRequestFlow({ patient, consultation, note = '', onClose, onS
  * Bloco no painel de anotações: "📌 Pedir exames depois" (marca a pendência, com um lembrete opcional) ou "Fazer agora";
  * pendente: fazer ou desfazer; feito: imprimir de novo ou desfazer. Mostra a data do último pedido de outra consulta.
  */
-export function ExamRequestBlock({ consultation, patient, previous, onChange }) {
+export function ExamRequestBlock({ consultation, patient, previous, onChange, obs = null }) {
   const mine = examState(consultation);
   const [note, setNote] = useState('');
   const [doing, setDoing] = useState(false);
@@ -167,6 +167,8 @@ export function ExamRequestBlock({ consultation, patient, previous, onChange }) 
           <input class="exreq-note" value=${note} onInput=${(e) => setNote(e.target.value)} placeholder="lembrete (opcional): ex.: incluir B9 e zinco" onKeyDown=${(e) => e.key === 'Enter' && (e.preventDefault(), markLater())} />
           <button type="button" class="btn btn-sm" onClick=${() => setDoing(true)}>🧪 Fazer agora</button>
         </div>`}
+      ${obs && html`<label class="exreq-obs"><span class="small muted">Observações</span>
+        <${AutoText} rows=${2} value=${obs.value} onInput=${obs.onInput} placeholder="Ex.: vai mandar os exames pelo WhatsApp; faz os exames semana que vem" /></label>`}
       ${doing && html`<${ExamRequestFlow} patient=${patient} consultation=${consultation} note=${mine?.note || note} onClose=${() => setDoing(false)} onSaved=${(v) => onChange(v)} />`}
     </div>`;
 }

@@ -33,7 +33,8 @@ export const FIELDS = {
     ['@objetivo'],
     ['mudancas_corpo', 'Mudanças no corpo', 'Mudanças percebidas no último mês.'],
     ['@exames'],
-    ['exames_obs', 'Observações sobre exames', 'Ex.: vai mandar os exames pelo WhatsApp; vai fazer os exames na semana que vem.'],
+    // Fica dentro da caixa do pedido de exames (campo "Observações"); aqui só para entrar no texto do dia e no resumo.
+    ['exames_obs', 'Observações sobre exames', '', 'inExamBox'],
     ['adesao_plano', 'Adesão ao plano do último mês', 'O que o paciente conseguiu seguir, as dificuldades e o balanço do mês em relação à conduta combinada.'],
     ['combinados', 'Combinados / Conduta', 'O que foi alinhado com o paciente: metas, orientações.'],
   ],
@@ -176,10 +177,11 @@ export function AnamnesisDrawer({ consultation, patientName, otherDates, onSaved
       </div>
       <div class="drawer-body">
         <${ErrorBox} error=${error} />
-        ${FIELDS[c.type].map(([k, label, hint]) => k === '@objetivo'
+        ${FIELDS[c.type].filter((f) => f[3] !== 'inExamBox').map(([k, label, hint]) => k === '@objetivo'
           ? html`<${ObjectivePicker} value=${c.objective} onChange=${(v) => change({ objective: v })} />`
           : k === '@exames'
-          ? html`<${ExamRequestBlock} consultation=${c} patient=${patient || { name: patientName }} previous=${lastExamBefore(c)} onChange=${setField('pedido_exames')} />`
+          ? html`<${ExamRequestBlock} consultation=${c} patient=${patient || { name: patientName }} previous=${lastExamBefore(c)} onChange=${setField('pedido_exames')}
+              obs=${FIELDS[c.type].some((f) => f[3] === 'inExamBox') ? { value: c.anamnesis.exames_obs, onInput: setField('exames_obs') } : null} />`
           : k === 'combinados'
             ? html`
               <div class="field">
