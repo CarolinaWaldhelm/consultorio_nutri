@@ -142,6 +142,7 @@ export function PatientPage({ id }) {
       <${BodyCard}
         measurements=${measurements}
         age=${ageFrom(patient.birth_date)}
+        sex=${patient.sex}
         onAdd=${() => setMeasuring(true)}
         onEdit=${(gr) => setMeasuring(gr)}
         onDeleted=${(ids) => setData((d) => ({ ...d, measurements: d.measurements.filter((m) => !ids.includes(m.id)) }))}

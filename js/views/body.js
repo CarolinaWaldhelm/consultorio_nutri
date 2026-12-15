@@ -1,4 +1,5 @@
 // Composição corporal: medidas atuais, gráficos, histórico e entrada de medições.
+import { bmiRange, weightRange, fatRange, muscleMinPct, rangeStatus } from '../lib/bodyref.js';
 import { html, useState, useMemo } from '../lib/preact.js';
 import { supabase, run } from '../lib/db.js';
 import { fmtDate, todayISO, latestOf, classifyBMI, SOURCE_LABEL, SOURCE_RANK } from '../lib/util.js';
@@ -47,7 +48,7 @@ export function fatDeltaText(fat) {
   return [f1.kg != null && f0.kg != null && `${signed(f1.kg - f0.kg)} kg`, f1.pct != null && f0.pct != null && `${signed(f1.pct - f0.pct)}%`].filter(Boolean).join(' · ');
 }
 
-export function BodyCard({ measurements, age, onAdd, onEdit, onDeleted }) {
+export function BodyCard({ measurements, age, sex, onAdd, onEdit, onDeleted }) {
   const [showHistory, setShowHistory] = useState(false);
   const weight = latestOf(measurements, 'peso');
   const height = latestOf(measurements, 'altura');
@@ -62,6 +63,21 @@ export function BodyCard({ measurements, age, onAdd, onEdit, onDeleted }) {
   const { fat, mm, mmLabel, mmUnit } = useMemo(() => composition(measurements), [measurements]);
   const f0 = fat[0], f1 = fat[fat.length - 1];
   const fatDelta = fatDeltaText(fat);
+  // Faixas de referência (idade e sexo): peso, IMC, % de gordura e massa muscular esquelética em % do peso.
+  const ref = useMemo(() => {
+    const wR = height ? weightRange(Number(height.value), age) : null;
+    const bR = bmiRange(age), fR = fatRange(sex, age);
+    let mPct = null;
+    const mLast = mm[mm.length - 1];
+    if (mLast && mmLabel === 'Massa muscular') {
+      if (mmUnit === '%') mPct = Number(mLast.value);
+      else { const w = (seriesOf(measurements, 'peso').find((x) => x.date === mLast.date) || weight || {}).value; if (w) mPct = (Number(mLast.value) / Number(w)) * 100; }
+    }
+    return { wR, bR, fR, mR: mPct != null ? muscleMinPct(sex, age) : null, mPct };
+  }, [measurements, age, sex]);
+  const refLine = (v, r, fmt, unit = '') => r && html`<div class=${'stat-ref ref-' + rangeStatus(v, r)} title=${'Referência: ' + r.src}>
+    <i></i>${r.hi == null ? `ideal: a partir de ${fmt(r.lo)}${unit}` : `ideal: ${fmt(r.lo)}–${fmt(r.hi)}${unit}`}${v != null ? ` · ${rangeStatus(v, r)}` : ''}</div>`;
+  const f0n = (n) => fmtNum(n, 0), f1n = (n) => fmtNum(n, 1);
 
   // Histórico agrupado por data + origem.
   const groups = useMemo(() => {
@@ -92,15 +108,18 @@ export function BodyCard({ measurements, age, onAdd, onEdit, onDeleted }) {
       ${!measurements.length && html`<p class="muted">Nenhuma medida ainda. Use “Medição / Bioimpedância” ou importe a planilha do Nutrium (peso e altura).</p>`}
       ${measurements.length > 0 && html`
         <div class="stats">
-          ${weight && html`<div class="stat"><div class="stat-label">Peso</div><div class="stat-value">${fmtNum(weight.value)} kg</div><div class="stat-sub">${fmtDate(weight.date)} · ${SOURCE_LABEL[weight.source]}</div></div>`}
-          ${bmiValue && html`<div class="stat"><div class="stat-label">IMC</div><div class="stat-value">${fmtNum(bmiValue, 1)}</div><div class="stat-sub">${classifyBMI(bmiValue, age)}${age >= 60 ? ' (critério para idosos)' : ''}</div></div>`}
+          ${weight && html`<div class="stat"><div class="stat-label">Peso</div><div class="stat-value">${fmtNum(weight.value)} kg</div><div class="stat-sub">${fmtDate(weight.date)} · ${SOURCE_LABEL[weight.source]}</div>${refLine(Number(weight.value), ref.wR, f0n, ' kg')}</div>`}
+          ${bmiValue && html`<div class="stat"><div class="stat-label">IMC</div><div class="stat-value">${fmtNum(bmiValue, 1)}</div><div class="stat-sub">${classifyBMI(bmiValue, age)}${age >= 60 ? ' (critério para idosos)' : ''}</div>${refLine(bmiValue, ref.bR, f1n)}</div>`}
           ${f1 && html`<div class="stat"><div class="stat-label">Gordura</div>
             <div class="stat-value">${f1.pct != null ? `${fmtNum(f1.pct, 1)} %` : `${fmtNum(f1.kg, 1)} kg`}${f1.pct != null && f1.kg != null ? html`<span class="muted small"> · ${fmtNum(f1.kg, 1)} kg</span>` : ''}</div>
-            <div class="stat-sub">${fatDelta ? html`<strong>${fatDelta}</strong> desde ${fmtDate(f0.date)}` : fmtDate(f1.date)}</div></div>`}
+            <div class="stat-sub">${fatDelta ? html`<strong>${fatDelta}</strong> desde ${fmtDate(f0.date)}` : fmtDate(f1.date)}</div>${f1.pct != null && refLine(f1.pct, ref.fR, f1n, '%')}</div>`}
           ${mm.length > 0 && html`<div class="stat"><div class="stat-label">${mmLabel}</div>
             <div class="stat-value">${fmtNum(mm[mm.length - 1].value, 1)} ${mmUnit}</div>
-            <div class="stat-sub">${mm.length >= 2 ? html`<strong>${signed(mm[mm.length - 1].value - mm[0].value)}${mmUnit === '%' ? '%' : ' kg'}</strong> desde ${fmtDate(mm[0].date)}` : fmtDate(mm[mm.length - 1].date)}</div></div>`}
+            <div class="stat-sub">${mm.length >= 2 ? html`<strong>${signed(mm[mm.length - 1].value - mm[0].value)}${mmUnit === '%' ? '%' : ' kg'}</strong> desde ${fmtDate(mm[0].date)}` : fmtDate(mm[mm.length - 1].date)}</div>${ref.mR && html`${mmUnit === 'kg' ? html`<div class="stat-sub">${f1n(ref.mPct)}% do peso</div>` : ''}${refLine(ref.mPct, ref.mR, f1n, '% do peso')}`}</div>`}
         </div>
+        ${(ref.wR || ref.fR) && html`<p class="muted small ref-note">Faixas ideais pela idade${sex ? ' e sexo' : ''}: IMC e peso pela ${age >= 60 ? 'classificação de Lipschitz (60 anos ou mais)' : 'OMS (adultos)'}; gordura por Gallagher et al. (2000); massa muscular esquelética por Janssen et al. (2002). São referências gerais: avalie caso a caso.${!sex ? ' Cadastre o sexo para ver as faixas de gordura e massa muscular.' : ''}</p>`}
+        ${age == null && html`<p class="muted small ref-note">Cadastre a data de nascimento para ver as faixas ideais de peso, IMC, gordura e massa muscular.</p>`}
+        ${age != null && age < 18 && html`<p class="muted small ref-note">Menor de 18 anos: use as curvas de IMC por idade (OMS); as faixas de adultos não se aplicam.</p>`}
 
         ${series.length === 0 && html`<p class="muted small" style="margin-top:12px">Os gráficos de evolução aparecem quando houver pelo menos 2 registros da mesma medida.</p>`}
         ${series.length > 0 && html`<div class="charts">${series.map(({ m, points }) => html`<${MetricChart} key=${m.key} label=${m.label} unit=${m.unit} points=${points} />`)}</div>`}

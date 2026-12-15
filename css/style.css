@@ -850,3 +850,10 @@ a:hover { color: var(--primary-dark); }
 .manual-confirm-btn:hover { color: var(--primary); }
 .manual-confirm { font-size: .72rem; color: var(--muted); }
 .exreq-obs { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
+/* Composição corporal: faixa ideal pela idade e sexo */
+.stat-ref { display: flex; align-items: center; gap: 5px; margin-top: 4px; font-size: .74rem; color: var(--muted); }
+.stat-ref i { width: 7px; height: 7px; border-radius: 50%; background: #b9b3a6; flex: none; }
+.stat-ref.ref-dentro i { background: #1a7f4e; }
+.stat-ref.ref-abaixo i, .stat-ref.ref-acima i { background: #d99a2b; }
+.stat-ref.ref-abaixo, .stat-ref.ref-acima { color: #8a5a12; }
+.ref-note { margin: 8px 0 0; }
