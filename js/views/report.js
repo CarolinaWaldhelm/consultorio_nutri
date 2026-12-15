@@ -11,7 +11,8 @@ import { MARKER, markerOf, labGroup, labOrder, referenceFor, referenceStatus, ag
 import { MetricChart, WIDE as WIDE_CHART } from './charts.js';
 import { lineType, inline, imageStyle } from '../lib/richtext.js';
 import { loadTextImages, imageIds, imageCuts } from '../lib/textimages.js';
-import { seriesOf, fmtNum, composition, fatDeltaText } from './body.js';
+import { seriesOf, fmtNum, composition, fatDeltaText, compositionRefs, refText } from './body.js';
+import { rangeStatus } from '../lib/bodyref.js';
 
 function bodySeries(measurements) {
   return METRICS.filter((m) => m.key !== 'altura').map((m) => ({ m, points: seriesOf(measurements, m.key) })).filter((s) => s.points.length >= 2);
@@ -75,15 +76,19 @@ function Report({ data, parts, message, brand, images = new Map(), edits = {} })
   const since0 = (d) => `<s>desde ${short(d)}`; // <s> separa o número (negrito) do "desde" (discreto)
   // Variação da gordura em kg e no percentual (escrito "+1,1%", a pedido; sem "p.p.").
   const fatDelta = fatDeltaText(fat);
+  // Faixa ideal pela idade e sexo (mesmas referências da ficha), com bolinha verde (dentro) ou âmbar (fora).
+  const ref = compositionRefs(measurements, age, patient.sex);
+  const R = (v, r, digits, unit = '', pre = '') => (r ? { st: rangeStatus(v, r), text: `${pre}ideal: ${refText(r, digits, unit)}` } : null);
   const tiles = [
     w && { label: 'Peso', value: `${fmtNum(w.value)} kg`,
-      delta: peso.length >= 2 ? `${sign(peso[peso.length - 1].value - peso[0].value)} kg ${since0(peso[0].date)}` : null, sub: peso.length >= 2 ? null : short(w.date) },
-    b && { label: 'IMC', value: fmtNum(b, 1), sub: classifyBMI(b, age) },
+      delta: peso.length >= 2 ? `${sign(peso[peso.length - 1].value - peso[0].value)} kg ${since0(peso[0].date)}` : null, sub: peso.length >= 2 ? null : short(w.date), ref: R(Number(w.value), ref.wR, 0, ' kg') },
+    b && { label: 'IMC', value: fmtNum(b, 1), sub: classifyBMI(b, age), ref: R(b, ref.bR, 1) },
     f1 && { label: 'Gordura', value: f1.pct != null ? `${fmtNum(f1.pct, 1)} %` : `${fmtNum(f1.kg, 1)} kg`,
       extra: f1.pct != null && f1.kg != null ? `${fmtNum(f1.kg, 1)} kg` : null,
-      delta: fatDelta ? `${fatDelta} ${since0(f0.date)}` : null, sub: fatDelta ? null : short(f1.date) },
+      delta: fatDelta ? `${fatDelta} ${since0(f0.date)}` : null, sub: fatDelta ? null : short(f1.date), ref: f1.pct != null ? R(f1.pct, ref.fR, 1, '%') : null },
     mm.length && { label: mmLabel, value: `${fmtNum(mm[mm.length - 1].value, 1)} ${mmUnit}`,
-      delta: mm.length >= 2 ? `${sign(mm[mm.length - 1].value - mm[0].value)}${mmUnit === '%' ? '%' : ' kg'} ${since0(mm[0].date)}` : null, sub: mm.length >= 2 ? null : short(mm[mm.length - 1].date) },
+      delta: mm.length >= 2 ? `${sign(mm[mm.length - 1].value - mm[0].value)}${mmUnit === '%' ? '%' : ' kg'} ${since0(mm[0].date)}` : null, sub: mm.length >= 2 ? null : short(mm[mm.length - 1].date),
+      ref: ref.mR ? R(ref.mPct, ref.mR, 1, '% do peso', mmUnit === 'kg' ? `${fmtNum(ref.mPct, 1)}% do peso · ` : '') : null },
   ].filter(Boolean);
   const footer = [brand.report_name, brand.report_title, brand.report_crn && `CRN ${brand.report_crn}`, brand.report_instagram, brand.report_contact].filter(Boolean);
   const dots = html`<div class="rpt-dots" aria-hidden="true">${[C.terra, C.olive, C.blue, C.mustard, C.red, C.green].map((c) => html`<i style=${'background:' + c}></i>`)}</div>`;
@@ -146,7 +151,9 @@ function Report({ data, parts, message, brand, images = new Map(), edits = {} })
         <div class="rpt-tile-value">${t.value}${t.extra && html`<span class="rpt-tile-extra"> · ${t.extra}</span>`}</div>
         ${t.delta && html`<div class="rpt-tile-delta"><b>${t.delta.split('<s>')[0].trim()}</b> <span>${t.delta.split('<s>')[1] || ''}</span></div>`}
         ${t.sub && html`<div class="rpt-tile-sub">${t.sub}</div>`}
-      </div>`)}</div>`);
+        ${t.ref && html`<div class=${'rpt-tile-ref ref-' + t.ref.st}><i></i>${t.ref.text}</div>`}
+      </div>`)}</div>
+      ${tiles.some((t) => t.ref) && html`<div class="rpt-ref-note"><i class="ok"></i> dentro da faixa ideal <i class="out"></i> fora da faixa · faixas para a idade${patient.sex ? ' e o sexo' : ''}: IMC e peso ${age >= 60 ? 'Lipschitz (60 anos ou mais)' : 'OMS'}; gordura Gallagher et al. (2000); massa muscular esquelética Janssen et al. (2002).</div>`}`);
     if (body.length) chartRows(body.map(({ m, points }) => ({ key: m.key, label: m.label, unit: m.unit, points })), C.green, 'bc');
     else add('b-none', html`<p class="rpt-muted">Ainda não há medidas suficientes para os gráficos.</p>`);
   }

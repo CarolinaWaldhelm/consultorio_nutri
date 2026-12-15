@@ -1075,7 +1075,7 @@ no `extensao-nutrium/README.md`):
   (`mudancas_corpo`: mudanças percebidas no último mês); e **dentro da caixa do pedido de exames**, embaixo dos botões, o campo
   **Observações** (desde 14/12/2026) (`exames_obs`, mesmo campo da primeira consulta: "vai mandar pelo WhatsApp", "faz semana que vem"…).
   Entram também no texto do dia, no histórico e no pedido de resumo para a IA (que leem a lista de campos).
-- **Faixas ideais na Composição corporal** (15/12/2026, só na ficha; `js/lib/bodyref.js`): cada quadrinho mostra
+- **Faixas ideais na Composição corporal** (15/12/2026, na ficha e no PDF — no PDF, "ideal: …" com a bolinha em cada quadrinho e uma legenda pequena com as referências; `js/lib/bodyref.js`, `compositionRefs` em `body.js`): cada quadrinho mostra
   "ideal: …" com bolinha verde (dentro) ou âmbar (abaixo/acima), calculado em código pela idade e sexo do cadastro.
   IMC: OMS 18,5–24,9 (adultos) ou Lipschitz 22–27 (60 anos ou mais). Peso: a faixa de IMC × altura². Gordura (%):
   Gallagher et al. 2000 — mulheres 20–39: 21–32,9; 40–59: 23–33,9; 60+: 24–35,9 · homens 20–39: 8–19,9; 40–59:

@@ -857,3 +857,10 @@ a:hover { color: var(--primary-dark); }
 .stat-ref.ref-abaixo i, .stat-ref.ref-acima i { background: #d99a2b; }
 .stat-ref.ref-abaixo, .stat-ref.ref-acima { color: #8a5a12; }
 .ref-note { margin: 8px 0 0; }
+.rpt-tile-ref { display: flex; align-items: flex-start; gap: 4px; margin-top: 4px; font-size: .64rem; line-height: 1.3; color: var(--rmuted); }
+.rpt-tile-ref i, .rpt-ref-note i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #b9b3a6; flex: none; margin-top: 3px; }
+.rpt-tile-ref.ref-dentro i, .rpt-ref-note i.ok { background: #1a7f4e; }
+.rpt-tile-ref.ref-abaixo i, .rpt-tile-ref.ref-acima i, .rpt-ref-note i.out { background: #d99a2b; }
+.rpt-ref-note { font-size: .6rem; color: var(--rmuted); margin: -4px 0 10px; }
+.rpt-ref-note i { margin: 0 2px 0 6px; vertical-align: middle; }
+.rpt-ref-note i:first-child { margin-left: 0; }

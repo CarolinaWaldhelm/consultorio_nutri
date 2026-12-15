@@ -40,6 +40,25 @@ export function composition(measurements) {
   const mm = seriesOf(measurements, mmKey);
   return { peso, fat, mm, mmLabel, mmUnit };
 }
+/** Faixas de referência (idade e sexo) da composição: peso, IMC, % de gordura e massa muscular esquelética em % do
+ *  peso (em kg, dividida pelo peso do mesmo dia). Usado na ficha e no PDF. */
+export function compositionRefs(measurements, age, sex) {
+  const height = latestOf(measurements, 'altura'), weight = latestOf(measurements, 'peso');
+  const { mm, mmLabel, mmUnit } = composition(measurements);
+  const wR = height ? weightRange(Number(height.value), age) : null;
+  const bR = bmiRange(age), fR = fatRange(sex, age);
+  let mPct = null;
+  const mLast = mm[mm.length - 1];
+  if (mLast && mmLabel === 'Massa muscular') {
+    if (mmUnit === '%') mPct = Number(mLast.value);
+    else { const w = (seriesOf(measurements, 'peso').find((x) => x.date === mLast.date) || weight || {}).value; if (w) mPct = (Number(mLast.value) / Number(w)) * 100; }
+  }
+  return { wR, bR, fR, mR: mPct != null ? muscleMinPct(sex, age) : null, mPct };
+}
+/** "50–68 kg" ou "a partir de 27,6%". */
+export function refText(r, digits, unit = '') {
+  return r.hi == null ? `a partir de ${fmtNum(r.lo, digits)}${unit}` : `${fmtNum(r.lo, digits)}–${fmtNum(r.hi, digits)}${unit}`;
+}
 const signed = (n, digits = 1) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmtNum(Math.abs(n), digits)}`;
 /** Texto da variação da gordura: "−4,4 kg · −3,5%". */
 export function fatDeltaText(fat) {
@@ -63,18 +82,7 @@ export function BodyCard({ measurements, age, sex, onAdd, onEdit, onDeleted }) {
   const { fat, mm, mmLabel, mmUnit } = useMemo(() => composition(measurements), [measurements]);
   const f0 = fat[0], f1 = fat[fat.length - 1];
   const fatDelta = fatDeltaText(fat);
-  // Faixas de referência (idade e sexo): peso, IMC, % de gordura e massa muscular esquelética em % do peso.
-  const ref = useMemo(() => {
-    const wR = height ? weightRange(Number(height.value), age) : null;
-    const bR = bmiRange(age), fR = fatRange(sex, age);
-    let mPct = null;
-    const mLast = mm[mm.length - 1];
-    if (mLast && mmLabel === 'Massa muscular') {
-      if (mmUnit === '%') mPct = Number(mLast.value);
-      else { const w = (seriesOf(measurements, 'peso').find((x) => x.date === mLast.date) || weight || {}).value; if (w) mPct = (Number(mLast.value) / Number(w)) * 100; }
-    }
-    return { wR, bR, fR, mR: mPct != null ? muscleMinPct(sex, age) : null, mPct };
-  }, [measurements, age, sex]);
+  const ref = useMemo(() => compositionRefs(measurements, age, sex), [measurements, age, sex]);
   const refLine = (v, r, fmt, unit = '') => r && html`<div class=${'stat-ref ref-' + rangeStatus(v, r)} title=${'Referência: ' + r.src}>
     <i></i>${r.hi == null ? `ideal: a partir de ${fmt(r.lo)}${unit}` : `ideal: ${fmt(r.lo)}–${fmt(r.hi)}${unit}`}${v != null ? ` · ${rangeStatus(v, r)}` : ''}</div>`;
   const f0n = (n) => fmtNum(n, 0), f1n = (n) => fmtNum(n, 1);
