@@ -954,3 +954,12 @@ a:hover { color: var(--primary-dark); }
 .ph-added figure { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .ph-added figcaption { display: flex; align-items: center; gap: 2px; }
 .ph-added select { width: auto; padding: 1px 4px; font-size: .75rem; }
+/* PDF: evolução em fotos */
+.rpt-ph-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+.rpt-ph-dates { font-weight: 600; font-size: .9em; color: var(--rmuted); margin-bottom: 1mm; text-align: center; }
+.rpt-ph-pose { font-weight: 600; font-size: .85em; margin: 2mm 0 1mm; }
+.rpt-ph-cell { height: 80mm; display: flex; gap: 2mm; align-items: center; justify-content: center; background: #f6f3ec; border-radius: 6px; overflow: hidden; }
+.rpt-ph-cell img { height: 80mm; max-width: 100%; object-fit: contain; display: block; }
+.rpt-ph-cell img + img { max-width: 48%; }
+.rpt-ph-pick { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: -2px 0 8px 26px; font-size: .9rem; }
+.rpt-ph-pick select { width: auto; padding: 2px 6px; font-size: .88rem; }

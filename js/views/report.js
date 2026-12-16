@@ -56,7 +56,7 @@ function firstDate(data) {
 
 const sign = (n, digits = 1) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmtNum(Math.abs(n), digits)}`;
 
-function Report({ data, parts, message, brand, images = new Map(), edits = {} }) {
+function Report({ data, parts, message, brand, images = new Map(), edits = {}, photos = null }) {
   const { patient, measurements } = data;
   const age = ageFrom(patient.birth_date);
   const w = latestOf(measurements, 'peso');
@@ -157,6 +157,16 @@ function Report({ data, parts, message, brand, images = new Map(), edits = {} })
       ${tiles.some((t) => t.ref) && html`<div class="rpt-ref-note"><i class="ok"></i> dentro da faixa ideal <i class="out"></i> fora da faixa · faixas para a idade${patient.sex ? ' e o sexo' : ''}: IMC e peso ${age >= 60 ? 'Lipschitz (60 anos ou mais)' : 'OMS'}; gordura Gallagher et al. (2000); massa muscular esquelética Janssen et al. (2002).</div>`}`);
     if (body.length) chartRows(body.map(({ m, points }) => ({ key: m.key, label: m.label, unit: m.unit, points })), C.green, 'bc');
     else add('b-none', html`<p class="rpt-muted">Ainda não há medidas suficientes para os gráficos.</p>`);
+  }
+  // Evolução em fotos (antes × depois), logo depois da composição corporal: uma linha por posição.
+  if (photos && photos.rows.length) {
+    add('h-ph', h2(C.terra, 'Evolução em fotos'), { keepNext: true });
+    add('ph-head', html`<div class="rpt-ph-grid rpt-ph-dates"><div>Antes · ${fmtDate(photos.a)}</div><div>Depois · ${fmtDate(photos.b)}</div></div>`, { keepNext: true });
+    photos.rows.forEach((r, i) => add('ph-' + i, html`
+      <div class="rpt-ph-pose">${r.label}</div>
+      <div class="rpt-ph-grid">
+        ${[r.left, r.right].map((list) => html`<div class="rpt-ph-cell">${list.length ? list.map((src) => html`<img src=${src} alt="" />`) : html`<span class="rpt-muted">sem foto</span>`}</div>`)}
+      </div>`));
   }
   const { lastCombo, text: baseCombo } = comboOf(data);
   // Ajustes feitos só para este PDF (janela do relatório): trocam o texto sem mudar os textos prontos.
@@ -488,12 +498,26 @@ function printReport(props) {
   setTimeout(() => window.print(), 1200);
 }
 
+const PH_POSES = [['frente', 'Frente'], ['lado', 'Lado'], ['costas', 'Costas'], ['outra', 'Outra']];
+
 export function ReportModal({ data, onClose }) {
   const hasCombo = (data.consultations || []).some((c) => c.anamnesis?.combinados?.trim())
     || (data.combos || []).some((r) => (data.patientRecs || []).some((x) => x.recommendation_id === r.id));
   const [parts, setParts] = useState({ combinados: hasCombo, body: true, labs: (data.labResults || []).length > 0, questions: (data.responses || []).length > 0 });
   const [message, setMessage] = useState('');
   const [edits, setEdits] = useState({});
+  // Fotos de evolução: lista leve (sem a imagem); as imagens das duas datas escolhidas são buscadas ao gerar.
+  const [phList, setPhList] = useState([]);
+  const [phA, setPhA] = useState(null), [phB, setPhB] = useState(null);
+  useEffect(() => {
+    run(supabase.from('body_photos').select('id, taken_on, pose').eq('patient_id', data.patient.id).order('taken_on').order('created_at'))
+      .then((rows) => {
+        setPhList(rows);
+        const ds = [...new Set(rows.map((r) => r.taken_on))];
+        if (ds.length) { setPhA(ds[0]); setPhB(ds[ds.length - 1]); setParts((p) => ({ ...p, photos: true })); }
+      }).catch(() => setPhList([]));
+  }, []);
+  const phDates = [...new Set(phList.map((r) => r.taken_on))];
   const toggle = (k) => setParts({ ...parts, [k]: !parts[k] });
   // Logo e dados do rodapé: lidos na hora (podem ter sido salvos em Configurações depois de abrir a ficha).
   const [brand, setBrand] = useState(null);
@@ -510,6 +534,12 @@ export function ReportModal({ data, onClose }) {
         : html`<p class="alert small">⚠️ ${!brand.report_logo && !brand.report_name ? 'Sua logo e seus dados ainda não foram salvos' : !brand.report_logo ? 'Sua logo ainda não foi salva' : 'Seu nome (rodapé) ainda não foi salvo'}.
             Vá em <a href="#/config" onClick=${onClose}>⚙️ Configurações → Relatório em PDF</a>, envie a logo, preencha os dados e clique em Salvar.</p>`)}
       <label class="checkbox-line"><input type="checkbox" checked=${parts.body} onChange=${() => toggle('body')} /> Composição corporal (peso, IMC e gráficos)</label>
+      ${phDates.length > 0 && html`
+        <label class="checkbox-line"><input type="checkbox" checked=${!!parts.photos} onChange=${() => toggle('photos')} /> Evolução em fotos (antes × depois, logo depois da composição corporal)</label>
+        ${parts.photos && html`<div class="rpt-ph-pick">
+          Antes <select value=${phA} onChange=${(e) => setPhA(e.target.value)}>${phDates.map((d) => html`<option value=${d}>${fmtDate(d)}</option>`)}</select>
+          Depois <select value=${phB} onChange=${(e) => setPhB(e.target.value)}>${phDates.map((d) => html`<option value=${d}>${fmtDate(d)}</option>`)}</select>
+        </div>`}`}
       <label class="checkbox-line"><input type="checkbox" checked=${parts.combinados} disabled=${!hasCombo} onChange=${() => toggle('combinados')} /> Combinados (da última consulta e os ligados na ficha)${hasCombo ? '' : ' (nenhum)'}</label>
       <label class="checkbox-line"><input type="checkbox" checked=${parts.questions} onChange=${() => toggle('questions')} /> Questionários semanais (uma resposta: a resposta completa; várias: gráficos e as respostas escritas de cada data)</label>
       <label class="checkbox-line"><input type="checkbox" checked=${parts.labs} onChange=${() => toggle('labs')} /> Exames laboratoriais (tabela com o último resultado e o anterior)</label>
@@ -526,7 +556,21 @@ export function ReportModal({ data, onClose }) {
           let images = new Map();
           try { images = await loadTextImages(texts.flatMap(imageIds)); } catch (_) { /* sem as imagens */ }
           await Promise.all([...images.values()].map(imageCuts)); // onde cada imagem pode ser dividida entre folhas
-          printReport({ data, parts, message: message.trim(), brand: brand || {}, images, edits }); onClose();
+          let photos = null;
+          if (parts.photos && phA && phB) {
+            const chosen = phList.filter((r) => r.taken_on === phA || r.taken_on === phB);
+            try {
+              const got = new Map();
+              for (let i = 0; i < chosen.length; i += 8) {
+                const rows = await run(supabase.from('body_photos').select('id, data').in('id', chosen.slice(i, i + 8).map((r) => r.id)));
+                rows.forEach((r) => got.set(r.id, r.data));
+              }
+              const of = (d, k) => chosen.filter((r) => r.taken_on === d && r.pose === k && got.has(r.id)).map((r) => got.get(r.id));
+              const rows = PH_POSES.map(([k, label]) => ({ label, left: of(phA, k), right: of(phB, k) })).filter((r) => r.left.length || r.right.length);
+              photos = { a: phA, b: phB, rows };
+            } catch (_) { /* sem as fotos */ }
+          }
+          printReport({ data, parts, message: message.trim(), brand: brand || {}, images, edits, photos }); onClose();
         }}>🖨️ Gerar PDF</button>
       </div>
     <//>`;
