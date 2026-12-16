@@ -870,3 +870,8 @@ a:hover { color: var(--primary-dark); }
 .q-grid-head { margin-bottom: 6px; font-size: .9rem; }
 .q-grid-scroll { overflow-x: auto; }
 .q-grid-scroll .rpt-qgrid { min-width: 560px; font-size: .8rem; }
+.q-texts { margin-top: 14px; }
+.q-text-q { font-weight: 600; font-size: .85rem; color: var(--rv); margin: 8px 0 4px; }
+.q-text-list { list-style: none; margin: 0; padding: 0; }
+.q-text-list li { display: flex; gap: 10px; padding: 5px 0; border-bottom: 1px solid #f0ebe0; font-size: .88rem; white-space: pre-wrap; }
+.q-text-when { flex: none; width: 44px; color: var(--muted); font-size: .78rem; padding-top: 2px; }

@@ -10,7 +10,6 @@ import { ChoiceGrid, choiceQuestions } from './qgrid.js';
 export function QuestionnaireCard({ patient, responses, questionnaires, sends, onToggle }) {
   const [expanded, setExpanded] = useState(null);
   const qById = useMemo(() => new Map(questionnaires.map((q) => [q.id, q])), [questionnaires]);
-  const last = responses[0];
   const pending = sends.find((s) => !s.answered_at && !s.expired_at);
   const stats = useMemo(() => responseStats(sends), [sends]);
 
@@ -31,8 +30,12 @@ export function QuestionnaireCard({ patient, responses, questionnaires, sends, o
   // Quadro da evolução semanal das perguntas de múltipla escolha (o mesmo do PDF), por modelo de questionário.
   const grids = useMemo(() => questionnaires.map((q) => {
     const rs = responses.filter((r) => r.questionnaire_id === q.id).sort((a, b) => a.submitted_at.localeCompare(b.submitted_at));
-    return { q, rs, questions: rs.length >= 2 ? choiceQuestions(q, rs) : [] };
-  }).filter((g) => g.questions.length), [responses, questionnaires]);
+    // Respostas escritas pela própria pessoa (perguntas abertas), por pergunta, da mais recente para a mais antiga.
+    const texts = (q.questions || []).filter((x) => x.label && x.type !== 'scale' && x.type !== 'choice')
+      .map((x) => ({ x, list: rs.filter((r) => r.answers?.[x.id] != null && String(r.answers[x.id]).trim() !== '').reverse() }))
+      .filter((t) => t.list.length);
+    return { q, rs, questions: choiceQuestions(q, rs), texts };
+  }).filter((g) => g.questions.length || g.texts.length), [responses, questionnaires]);
 
   async function toggle() {
     const next = !patient.questionnaires_active;
@@ -53,15 +56,17 @@ export function QuestionnaireCard({ patient, responses, questionnaires, sends, o
         <p class="small"><strong>Taxa de resposta: ${stats.rate}%</strong> <span class="muted">(${stats.answered} de ${stats.closed} questionário(s)${stats.fillCount ? ` · costuma preencher em ${durationText(stats.fillMedianHours)}` : ''})</span></p>`}
       ${pending && html`<p class="muted small">🟡 Questionário enviado em ${fmtDate(dateOf(pending.sent_at))}, aguardando resposta.</p>`}
       ${!responses.length && html`<p class="muted">Nenhum questionário respondido ainda.</p>`}
-      ${last && html`
-        <div class="summary-note">
-          <div class="summary-head"><strong>Última resposta · ${fmtDate(dateOf(last.submitted_at))}</strong><span class="muted small">${qById.get(last.questionnaire_id)?.name || ''}</span></div>
-          <${AnswersView} questionnaire=${qById.get(last.questionnaire_id)} answers=${last.answers} />
-        </div>`}
       ${grids.map((g) => html`
         <div class="q-grid-box" key=${g.q.id}>
-          <div class="q-grid-head"><strong>Evolução semanal</strong>${grids.length > 1 ? html` <span class="muted small">· ${g.q.name}</span>` : ''}</div>
-          <div class="q-grid-scroll"><${ChoiceGrid} questions=${g.questions} rs=${g.rs} weeks=${12} /></div>
+          <div class="q-grid-head">${g.questions.length > 0 ? html`<strong>Evolução semanal</strong>` : ''}${grids.length > 1 ? html` <span class="muted small">· ${g.q.name}</span>` : ''}</div>
+          ${g.questions.length > 0 && html`<div class="q-grid-scroll"><${ChoiceGrid} questions=${g.questions} rs=${g.rs} weeks=${12} /></div>`}
+          ${g.texts.length > 0 && html`
+            <div class="q-texts">
+              <div class="q-grid-head"><strong>Respostas escritas</strong></div>
+              ${g.texts.map((t) => html`
+                <div class="q-text-q">${t.x.label}</div>
+                <ul class="q-text-list">${t.list.map((r) => html`<li><span class="q-text-when">${fmtDate(dateOf(r.submitted_at)).slice(0, 5)}</span><span>${Array.isArray(r.answers[t.x.id]) ? r.answers[t.x.id].join(', ') : String(r.answers[t.x.id])}</span></li>`)}</ul>`)}
+            </div>`}
         </div>`)}
       ${charts.length > 0 && html`
         <div class="charts">${charts.map((c) => html`<${MetricChart} key=${c.key} label=${c.label} unit="" points=${c.points} />`)}</div>`}

@@ -1094,3 +1094,7 @@ no `extensao-nutrium/README.md`):
   ia só para o PDF (✓ verde = dentro do esperado; em cores, o que pede atenção; "x de y" no fim) aparece também na
   seção 📝 Questionários da ficha, a partir de 2 respostas, com as 12 semanas mais recentes (no PDF, 8). Mesmo
   componente nos dois lugares (`js/views/qgrid.js`).
+- **Seção Questionários da ficha reorganizada** (16/12/2026): saiu o quadro "Última resposta". Ordem: taxa de resposta
+  → **Evolução semanal** (desde a 1ª resposta) → **Respostas escritas** (perguntas abertas: cada pergunta com as
+  respostas da mais recente para a mais antiga, com a data) → gráficos das notas, se houver → Histórico de respostas
+  (fechado, abre data por data, como antes).
