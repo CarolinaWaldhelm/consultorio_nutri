@@ -141,6 +141,8 @@ function StatsTab({ data }) {
   }, []);
   // Estatística do mês (zera na virada do mês); dá para ver os meses anteriores.
   const [ym, setYm] = useState(thisMonth);
+  const pickRef = useRef(null);
+  const openPick = () => { const el = pickRef.current; if (!el) return; try { el.showPicker(); } catch { el.focus(); el.click(); } };
   const firstYm = (first || today).slice(0, 7);
   const shift = (n) => { const [y, m] = ym.split('-').map(Number); const v = new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); if (v >= firstYm && v <= thisMonth) setYm(v); };
   const [past, setPast] = useState(null);
@@ -171,7 +173,8 @@ function StatsTab({ data }) {
           <button class="btn btn-sm btn-ghost" aria-label="Mês anterior" disabled=${ym <= firstYm} onClick=${() => shift(-1)}>‹</button>
           <strong>${monthLabel(ym)}</strong>
           <button class="btn btn-sm btn-ghost" aria-label="Mês seguinte" disabled=${ym >= thisMonth} onClick=${() => shift(1)}>›</button>
-          <input type="month" min=${firstYm} max=${thisMonth} value=${ym} onChange=${(e) => e.target.value && setYm(e.target.value)} aria-label="Escolher o mês" />
+          <button type="button" class="cal-btn" onClick=${openPick} title="Escolher outro mês no calendário" aria-label="Escolher outro mês no calendário">📅</button>
+          <input ref=${pickRef} class="stepper-input" type="month" min=${firstYm} max=${thisMonth} value=${ym} tabindex="-1" aria-hidden="true" onChange=${(e) => e.target.value && setYm(e.target.value)} />
         </div>
       </div>
       ${!past ? html`<${Loading} />` : known === 0 ? html`<p class="muted">Nenhuma consulta com lembrete e comparecimento marcado em ${monthLabel(ym).toLowerCase()}.</p>` : html`

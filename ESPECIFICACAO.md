@@ -1118,3 +1118,4 @@ no `extensao-nutrium/README.md`):
   (saiu o botão "Amanhã" e o campo de data; "voltar para amanhã" quando estiver em outro dia). As estatísticas dos
   lembretes continuam como estavam.
 - Seletor de dia (questionários enviados e enviar lembretes): o atalho "voltar para hoje" / "voltar para amanhã" aparece logo embaixo do dia escolhido, só quando outro dia está selecionado.
+- Estatística dos lembretes de consulta: ao lado de "‹ mês ›" fica só o ícone 📅 (abre o calendário para escolher um mês mais distante), sem a caixa repetindo o mês.
