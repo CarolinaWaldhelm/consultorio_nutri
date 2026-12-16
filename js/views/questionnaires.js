@@ -477,8 +477,7 @@ export function SentList({ data }) {
         <h2 class="card-title">📋 Questionários enviados <span class="muted small">(${forecast ? forecast.length + " previstos" : rows.length})</span></h2>
         <div class="period-pick">
           <${TextTabs} options=${[['dia', 'Dia'], ['mes', 'Mês'], ['all', 'Tudo']]} value=${when} onChange=${setWhen} />
-          ${when === 'dia' && html`<${Stepper} kind="date" value=${day} onChange=${goDay} max=${addDays(today, AHEAD)} />
-            ${day !== today && html`<button type="button" class="link-btn small" onClick=${() => goDay(today)}>voltar para hoje</button>`}`}
+          ${when === 'dia' && html`<${Stepper} kind="date" value=${day} onChange=${goDay} max=${addDays(today, AHEAD)} back=${{ text: 'voltar para hoje', to: today }} />`}
           ${when === 'mes' && html`<${Stepper} kind="month" value=${ym} onChange=${setYm} min=${sendMonths[sendMonths.length - 1]} max=${today.slice(0, 7)} />`}
         </div>
       </div>

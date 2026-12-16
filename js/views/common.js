@@ -351,7 +351,7 @@ export function dayLabel(iso, today = todayISO()) {
 
 /** ‹ Rótulo › — anda um dia (kind 'date') ou um mês (kind 'month') com as setinhas; clicar no rótulo abre o
  *  calendário do próprio aparelho para pular direto. min/max limitam (ISO). */
-export function Stepper({ kind = 'date', value, onChange, min = null, max = null, label }) {
+export function Stepper({ kind = 'date', value, onChange, min = null, max = null, label, back = null }) {
   const ref = useRef(null);
   const step = (n) => {
     const v = kind === 'date' ? addDaysISO(value, n) : addMonthsYM(value, n);
@@ -360,13 +360,14 @@ export function Stepper({ kind = 'date', value, onChange, min = null, max = null
   };
   const next = kind === 'date' ? addDaysISO(value, 1) : addMonthsYM(value, 1), prev = kind === 'date' ? addDaysISO(value, -1) : addMonthsYM(value, -1);
   const open = () => { const el = ref.current; if (!el) return; try { el.showPicker(); } catch { el.focus(); el.click(); } };
-  return html`<span class="stepper">
+  // back = { text, to }: link pequeno embaixo (ex.: "voltar para hoje"), só quando estiver em outra data.
+  return html`<span class="stepper-wrap"><span class="stepper">
     <button type="button" class="stepper-arrow" disabled=${min && prev < min} onClick=${() => step(-1)} aria-label=${kind === 'date' ? 'Dia anterior' : 'Mês anterior'} title=${kind === 'date' ? 'Dia anterior' : 'Mês anterior'}>‹</button>
     <button type="button" class="stepper-label" onClick=${open} title="Escolher no calendário">${label || (kind === 'date' ? dayLabel(value) : monthFull(value))}</button>
     <button type="button" class="stepper-arrow" disabled=${max && next > max} onClick=${() => step(1)} aria-label=${kind === 'date' ? 'Dia seguinte' : 'Mês seguinte'} title=${kind === 'date' ? 'Dia seguinte' : 'Mês seguinte'}>›</button>
     <input ref=${ref} class="stepper-input" type=${kind} value=${value} min=${min || undefined} max=${max || undefined} tabindex="-1" aria-hidden="true"
       onChange=${(e) => e.target.value && onChange(e.target.value)} />
-  </span>`;
+  </span>${back && value !== back.to && html`<button type="button" class="link-btn stepper-back" onClick=${() => onChange(back.to)}>${back.text}</button>`}</span>`;
 }
 
 /** Abas só de texto (sem caixa): "Mês · Intervalo · Desde o início". */

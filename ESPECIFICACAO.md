@@ -1117,3 +1117,4 @@ no `extensao-nutrium/README.md`):
   enviados: Dia ("Hoje · qua 16/12", "voltar para hoje") · Mês · Tudo. **Enviar lembretes**: só ‹ Amanhã · qui 17/12 ›
   (saiu o botão "Amanhã" e o campo de data; "voltar para amanhã" quando estiver em outro dia). As estatísticas dos
   lembretes continuam como estavam.
+- Seletor de dia (questionários enviados e enviar lembretes): o atalho "voltar para hoje" / "voltar para amanhã" aparece logo embaixo do dia escolhido, só quando outro dia está selecionado.

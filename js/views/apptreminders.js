@@ -203,8 +203,7 @@ export function ApptRemindersTab({ data, reload }) {
       <div class="card-title-row">
         <h2 class="card-title">📲 Enviar lembretes</h2>
         <div class="period-pick">
-          <${Stepper} kind="date" value=${date} onChange=${setDate} min=${today} />
-          ${date !== plusDays(today, 1) && html`<button type="button" class="link-btn small" onClick=${() => setDate(plusDays(today, 1))}>voltar para amanhã</button>`}
+          <${Stepper} kind="date" value=${date} onChange=${setDate} min=${today} back=${{ text: 'voltar para amanhã', to: plusDays(today, 1) }} />
         </div>
       </div>
       <p class="muted small" style="margin-top:0">
