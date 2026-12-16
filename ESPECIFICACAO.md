@@ -1100,3 +1100,8 @@ no `extensao-nutrium/README.md`):
   (fechado, abre data por data, como antes).
 - **Período das estatísticas dos questionários** (16/12/2026): só **Por mês** (padrão, abre no mês mais recente com
   envios) · **Intervalo** · **Desde o início**. Saíram "30 dias" e "90 dias".
+- **Setinhas nos períodos dos questionários** (16/12/2026): nas estatísticas, "Por mês" tem ‹ › ao lado da lista de
+  meses. Em **Questionários enviados**, o dia virou um controle separado com ‹ › (abre em **Hoje**; mostra Ontem /
+  Amanhã / dia da semana; botão "Hoje" para voltar), e ao lado ficam **Mês** (com ‹ ›) e **Tudo**. Dias à frente (até
+  14) mostram a **previsão** de quem vai receber naquele dia, pelas mesmas regras da lista "a enviar" (`sendPlan` com
+  a data), marcando "2ª tentativa" e quem "já está na lista de hoje".

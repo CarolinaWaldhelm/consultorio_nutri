@@ -337,6 +337,16 @@ export const monthFull = (ym) => { const n = MONTHS_FULL[Number(ym.slice(5, 7)) 
  * Seletor de período: 30 dias · 90 dias · Por mês · Desde o início. "Por mês" mostra UMA lista com os meses que têm
  * dados (activeMonths, "AAAA-MM"; sem a lista, todos os meses desde o primeiro registro), do mais recente ao mais antigo.
  */
+/** Lista de meses (mais recente primeiro) com setinhas: ‹ mês anterior · › mês seguinte. */
+export function MonthArrows({ months, value, onChange }) {
+  const i = months.indexOf(value);
+  return html`<span class="nav-arrows">
+    <button type="button" class="arrow-btn" disabled=${i < 0 || i >= months.length - 1} onClick=${() => onChange(months[i + 1])} aria-label="Mês anterior" title="Mês anterior">‹</button>
+    <select value=${value} onChange=${(e) => onChange(e.target.value)} aria-label="Mês">${months.map((m) => html`<option value=${m}>${monthFull(m)}</option>`)}</select>
+    <button type="button" class="arrow-btn" disabled=${i <= 0} onClick=${() => onChange(months[i - 1])} aria-label="Mês seguinte" title="Mês seguinte">›</button>
+  </span>`;
+}
+
 export function usePeriod(firstISO, today, activeMonths = null) {
   const curYM = today.slice(0, 7);
   const startYM = (firstISO || today).slice(0, 7) < curYM ? (firstISO || today).slice(0, 7) : curYM;
@@ -357,7 +367,7 @@ export function usePeriod(firstISO, today, activeMonths = null) {
         <button class=${mode === k ? 'on' : ''} onClick=${() => setMode(k)}>${l}</button>`)}</div>
       ${mode === 'mes' && html`
         <span class="period-months">
-          <select value=${chosen} onChange=${(e) => setYm(e.target.value)} aria-label="Mês">${months.map((m) => html`<option value=${m}>${monthFull(m)}</option>`)}</select>
+          <${MonthArrows} months=${months} value=${chosen} onChange=${setYm} />
         </span>`}
       ${mode === 'int' && html`
         <span class="period-months">

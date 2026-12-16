@@ -9,7 +9,7 @@ import {
   planSends, consultSoonIds, newToken, formLink, channelColumn, sendStatus, fillMessage, whatsappUrl, whatsappNumber, dateOf, responseStats, durationLabel, durationText,
   DEFAULT_FREQUENCY, DEFAULT_START_DATE, DEFAULT_MESSAGE, QUESTION_TYPES, secondTryIds,
 } from '../lib/questionnaires.js';
-import { Modal, Field, ErrorBox, Loading, AutoText, usePaged, CopyName, usePeriod, monthFull } from './common.js';
+import { Modal, Field, ErrorBox, Loading, AutoText, usePaged, CopyName, usePeriod, monthFull, MonthArrows } from './common.js';
 import { deliverNutrium } from '../lib/nutriumext.js';
 
 export async function loadQuestionnaireData() {
@@ -36,11 +36,11 @@ export async function loadQuestionnaireData() {
   return { patients: qPatients, questionnaires, sends, settings, agendaPairs };
 }
 
-export function sendPlan(data) {
+export function sendPlan(data, today = todayISO()) {
   const frequency = Number(data.settings.questionnaire_frequency_days) || DEFAULT_FREQUENCY;
   const soonIds = consultSoonIds(data.patients, data.agendaPairs);
   const startDate = data.settings.questionnaire_start_date || DEFAULT_START_DATE;
-  return { frequency, startDate, ...planSends({ patients: data.patients, sends: data.sends, soonIds, frequency, startDate }) };
+  return { frequency, startDate, ...planSends({ patients: data.patients, sends: data.sends, soonIds, frequency, startDate, today }) };
 }
 
 export function QuestionnairesPage() {
@@ -359,7 +359,7 @@ function AnswerDonut({ counts, center }) {
   </div>`;
 }
 
-function StatsCard({ data }) {
+export function StatsCard({ data }) {
   const today = todayISO();
   const first = useMemo(() => data.sends.map((s) => dateOf(s.sent_at)).sort()[0] || today, [data]);
   // "Por mês": só os meses em que houve envio de questionário.
@@ -398,15 +398,18 @@ function StatsCard({ data }) {
 }
 
 const STATUS_FILTERS = [['todos', 'Todos'], ['respondido', '🟢 Respondidos'], ['pendente', '🟡 Pendentes'], ['vencido', '⚪ Sem resposta']];
-const WHEN_FILTERS = [['hoje', 'Hoje'], ['dia', 'Escolher dia'], ['mes', 'Mês'], ['all', 'Tudo']];
+const WHEN_FILTERS = [['mes', 'Mês'], ['all', 'Tudo']];
+const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const WEEKDAY = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+const AHEAD = 14; // dá para olhar até 14 dias para frente (previsão de envios)
 const statusOf = (s) => (sendStatus(s) === 'sem_resposta' ? 'vencido' : sendStatus(s));
 
 /** Questionários já enviados, com filtro de situação e de período. "📋 Copiar de novo" para os pendentes. */
-function SentList({ data }) {
+export function SentList({ data }) {
   const [viewing, setViewing] = useState(null);
   const [status, setStatus] = useState('todos');
-  const [when, setWhen] = useState('hoje');
-  const [day, setDay] = useState(() => { const d = new Date(todayISO() + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); }); // ontem
+  const [when, setWhen] = useState('dia'); // 'dia' (com setinhas; abre em hoje) · 'mes' · 'all'
+  const [day, setDay] = useState(todayISO());
   const [ym, setYm] = useState(todayISO().slice(0, 7));
   const [q, setQ] = useState(''); // busca por nome: procura em todos os envios (ignora o período)
   const [copied, setCopied] = useState(null);
@@ -421,8 +424,17 @@ function SentList({ data }) {
   const sendMonths = useMemo(() => [...new Set([today.slice(0, 7), ...data.sends.map((s) => dateOf(s.sent_at).slice(0, 7))])].sort().reverse(), [data]);
   const inWhen = (s) => {
     const d = dateOf(s.sent_at);
-    return when === 'all' ? true : when === 'hoje' ? d === today : when === 'dia' ? d === day : d.slice(0, 7) === ym;
+    return when === 'all' ? true : when === 'dia' ? d === day : d.slice(0, 7) === ym;
   };
+  // Dia no futuro: previsão de quem vai precisar receber naquele dia (mesmas regras da lista "a enviar").
+  const future = when === 'dia' && day > today && !q.trim();
+  const forecast = useMemo(() => {
+    if (!future) return null;
+    const todayIds = new Set(sendPlan(data).due.map((d) => d.patient.id));
+    return sendPlan(data, day).due.map((d) => ({ ...d, already: todayIds.has(d.patient.id) }));
+  }, [future, day, data]);
+  const goDay = (d) => { setWhen('dia'); setDay(d < addDays(today, AHEAD) ? d : addDays(today, AHEAD)); };
+  const dayLabel = day === today ? 'Hoje' : day === addDays(today, -1) ? 'Ontem' : day === addDays(today, 1) ? 'Amanhã' : WEEKDAY[new Date(day + 'T12:00:00Z').getUTCDay()];
   const sends = data.sends.map((x) => (patch[x.id] ? { ...x, ...patch[x.id] } : x));
   const words = norm(q).split(' ').filter(Boolean);
   const byName = (x) => { const hay = norm(pById.get(x.patient_id)?.name || ''); return words.every((w) => hay.includes(w)); };
@@ -463,21 +475,38 @@ function SentList({ data }) {
   return html`
     <section class="card">
       <div class="card-title-row">
-        <h2 class="card-title">📋 Questionários enviados <span class="muted small">(${rows.length})</span></h2>
+        <h2 class="card-title">📋 Questionários enviados <span class="muted small">(${forecast ? forecast.length + " previstos" : rows.length})</span></h2>
         <div class="period-pick">
+          <span class=${'nav-arrows day-nav' + (when === 'dia' ? ' on' : '')}>
+            <button type="button" class="arrow-btn" onClick=${() => goDay(addDays(when === 'dia' ? day : today, -1))} aria-label="Dia anterior" title="Dia anterior">‹</button>
+            <span class="day-nav-label" onClick=${() => setWhen('dia')}><strong>${when === 'dia' ? dayLabel : 'Dia'}</strong>
+              <input type="date" value=${day} max=${addDays(today, AHEAD)} onChange=${(e) => e.target.value && goDay(e.target.value)} aria-label="Dia" /></span>
+            <button type="button" class="arrow-btn" disabled=${when === 'dia' && day >= addDays(today, AHEAD)} onClick=${() => goDay(addDays(when === 'dia' ? day : today, 1))} aria-label="Dia seguinte" title="Dia seguinte">›</button>
+            ${(when !== 'dia' || day !== today) && html`<button type="button" class="btn btn-sm btn-ghost" onClick=${() => goDay(today)}>Hoje</button>`}
+          </span>
           <div class="seg">${WHEN_FILTERS.map(([k, l]) => html`<button class=${when === k ? 'on' : ''} onClick=${() => setWhen(k)}>${l}</button>`)}</div>
-          ${when === 'dia' && html`<span class="period-months"><input type="date" value=${day} max=${today} onChange=${(e) => e.target.value && setDay(e.target.value)} aria-label="Dia" /></span>`}
-          ${when === 'mes' && html`<span class="period-months"><select value=${ym} onChange=${(e) => setYm(e.target.value)} aria-label="Mês">${sendMonths.map((m) => html`<option value=${m}>${monthFull(m)}</option>`)}</select></span>`}
+          ${when === 'mes' && html`<span class="period-months"><${MonthArrows} months=${sendMonths} value=${ym} onChange=${setYm} /></span>`}
         </div>
       </div>
       <div class="sent-search">
         <input type="search" placeholder="🔍 Buscar paciente pelo nome (procura em todos os envios)" value=${q} onInput=${(e) => setQ(e.target.value)} aria-label="Buscar paciente" />
         ${words.length > 0 && html`<span class="muted small">Mostrando todos os envios de “${q.trim()}”, de qualquer data.</span>`}
       </div>
-      <div class="seg" style="margin-bottom:8px">${STATUS_FILTERS.map(([k, l]) => html`<button class=${status === k ? 'on' : ''} onClick=${() => setStatus(k)}>${l} (${count(k)})</button>`)}</div>
+      ${forecast && html`
+        <div class="forecast">
+          <p class="small"><strong>Previsão para ${fmtDate(day)} (${WEEKDAY[new Date(day + 'T12:00:00Z').getUTCDay()]}):</strong> ${forecast.length
+            ? `${forecast.length} paciente(s) para receber o questionário, se nada mudar até lá (nova consulta, resposta, envio de hoje).`
+            : 'ninguém previsto para esse dia.'}</p>
+          ${forecast.length > 0 && html`<ul class="forecast-list">${forecast.map((d) => html`<li>
+            <a href=${'#/paciente/' + d.patient.id}>${d.patient.name}</a>
+            ${d.secondTry ? html` <span class="badge badge-warn">2ª tentativa</span>` : ''}
+            ${d.already ? html` <span class="muted small">(já está na lista de hoje)</span>` : ''}
+          </li>`)}</ul>`}
+        </div>`}
+      ${!forecast && html`<div class="seg" style="margin-bottom:8px">${STATUS_FILTERS.map(([k, l]) => html`<button class=${status === k ? 'on' : ''} onClick=${() => setStatus(k)}>${l} (${count(k)})</button>`)}</div>`}
       <${ErrorBox} error=${phoneErr} />
-      ${rows.length === 0 && html`<p class="muted">${words.length ? 'Nenhum questionário enviado para esse nome. Se você mandou e a pessoa diz que o link é inválido, o envio não ficou registrado: ela deve aparecer de novo na lista “a enviar”, lá em cima, para mandar um link novo.' : 'Nenhum envio com esse filtro.'}</p>`}
-      ${rows.length > 0 && html`
+      ${!forecast && rows.length === 0 && html`<p class="muted">${words.length ? 'Nenhum questionário enviado para esse nome. Se você mandou e a pessoa diz que o link é inválido, o envio não ficou registrado: ela deve aparecer de novo na lista “a enviar”, lá em cima, para mandar um link novo.' : 'Nenhum envio com esse filtro.'}</p>`}
+      ${!forecast && rows.length > 0 && html`
         <div class="table-scroll">
           <table class="table">
             <thead><tr><th>Paciente</th><th>Enviado em</th><th>Situação</th><th></th></tr></thead>
