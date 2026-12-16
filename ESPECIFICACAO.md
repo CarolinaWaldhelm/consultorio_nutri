@@ -1090,3 +1090,7 @@ no `extensao-nutrium/README.md`):
   de consulta) mostra embaixo, pequeno, "Detalhe para a nutricionista: …" — "sem conexão com o servidor (…)" quando o
   celular não alcança o Supabase (internet, bloqueador, VPN, rede da empresa) ou "servidor CÓDIGO: mensagem" quando o
   banco recusou. Pelo print dá para saber a causa.
+- **Evolução semanal dos questionários também na ficha** (16/12/2026): o quadro das perguntas de múltipla escolha que
+  ia só para o PDF (✓ verde = dentro do esperado; em cores, o que pede atenção; "x de y" no fim) aparece também na
+  seção 📝 Questionários da ficha, a partir de 2 respostas, com as 12 semanas mais recentes (no PDF, 8). Mesmo
+  componente nos dois lugares (`js/views/qgrid.js`).

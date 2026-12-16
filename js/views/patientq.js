@@ -5,6 +5,7 @@ import { fmtDate } from '../lib/util.js';
 import { dateOf, responseStats, durationLabel, durationText } from '../lib/questionnaires.js';
 import { MetricChart } from './charts.js';
 import { AnswersView } from './questionnaires.js';
+import { ChoiceGrid, choiceQuestions } from './qgrid.js';
 
 export function QuestionnaireCard({ patient, responses, questionnaires, sends, onToggle }) {
   const [expanded, setExpanded] = useState(null);
@@ -26,6 +27,12 @@ export function QuestionnaireCard({ patient, responses, questionnaires, sends, o
     }
     return out;
   }, [responses, questionnaires]);
+
+  // Quadro da evolução semanal das perguntas de múltipla escolha (o mesmo do PDF), por modelo de questionário.
+  const grids = useMemo(() => questionnaires.map((q) => {
+    const rs = responses.filter((r) => r.questionnaire_id === q.id).sort((a, b) => a.submitted_at.localeCompare(b.submitted_at));
+    return { q, rs, questions: rs.length >= 2 ? choiceQuestions(q, rs) : [] };
+  }).filter((g) => g.questions.length), [responses, questionnaires]);
 
   async function toggle() {
     const next = !patient.questionnaires_active;
@@ -51,9 +58,14 @@ export function QuestionnaireCard({ patient, responses, questionnaires, sends, o
           <div class="summary-head"><strong>Última resposta · ${fmtDate(dateOf(last.submitted_at))}</strong><span class="muted small">${qById.get(last.questionnaire_id)?.name || ''}</span></div>
           <${AnswersView} questionnaire=${qById.get(last.questionnaire_id)} answers=${last.answers} />
         </div>`}
+      ${grids.map((g) => html`
+        <div class="q-grid-box" key=${g.q.id}>
+          <div class="q-grid-head"><strong>Evolução semanal</strong>${grids.length > 1 ? html` <span class="muted small">· ${g.q.name}</span>` : ''}</div>
+          <div class="q-grid-scroll"><${ChoiceGrid} questions=${g.questions} rs=${g.rs} weeks=${12} /></div>
+        </div>`)}
       ${charts.length > 0 && html`
         <div class="charts">${charts.map((c) => html`<${MetricChart} key=${c.key} label=${c.label} unit="" points=${c.points} />`)}</div>`}
-      ${responses.length > 0 && charts.length === 0 && html`<p class="muted small" style="margin-top:10px">Os gráficos aparecem a partir de 2 respostas.</p>`}
+      ${responses.length > 0 && charts.length === 0 && grids.length === 0 && html`<p class="muted small" style="margin-top:10px">Os gráficos aparecem a partir de 2 respostas.</p>`}
       ${responses.length > 1 && html`
         <details class="q-history">
           <summary>Histórico de respostas (${responses.length})</summary>

@@ -865,3 +865,8 @@ a:hover { color: var(--primary-dark); }
 .rpt-ref-note i { margin: 0 2px 0 6px; vertical-align: middle; }
 .rpt-ref-note i:first-child { margin-left: 0; }
 .sent-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; } .sent-search input { flex: 1 1 260px; max-width: 420px; }
+/* Ficha: quadro da evolução semanal dos questionários (o mesmo do PDF) */
+.q-grid-box { --rv: #55654f; --rbeige: #e9dfca; --rmuted: #858b7f; margin-top: 12px; }
+.q-grid-head { margin-bottom: 6px; font-size: .9rem; }
+.q-grid-scroll { overflow-x: auto; }
+.q-grid-scroll .rpt-qgrid { min-width: 560px; font-size: .8rem; }
