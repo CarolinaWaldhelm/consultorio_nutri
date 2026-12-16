@@ -864,3 +864,4 @@ a:hover { color: var(--primary-dark); }
 .rpt-ref-note { font-size: .6rem; color: var(--rmuted); margin: -4px 0 10px; }
 .rpt-ref-note i { margin: 0 2px 0 6px; vertical-align: middle; }
 .rpt-ref-note i:first-child { margin-left: 0; }
+.sent-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; } .sent-search input { flex: 1 1 260px; max-width: 420px; }

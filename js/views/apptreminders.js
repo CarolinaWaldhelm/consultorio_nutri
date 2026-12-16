@@ -110,11 +110,12 @@ export function ApptRemindersTab({ data, reload }) {
     const token = newToken();
     const text = fillApptMessage(template, { name: ev.patient.name, date: ev.start, time: ev.time, link: ev.meet, confirm: confirmLink(token) }, today);
     const win = via === 'whatsapp' ? window.open('', '_blank') : null;
-    if (via === 'copy') await deliverNutrium({ name: ev.patient.name, kind: 'consulta_lembrete', text });
     try {
+      // Primeiro registra; só depois copia a mensagem (um link nunca sai sem estar salvo).
       const row = { patient_id: ev.patient.id, event_key: ev.key, event_date: ev.start, event_time: ev.time || null, token };
       try { await run(supabase.from('appointment_reminders').insert({ ...row, [channelColumn(via)]: new Date().toISOString() })); }
       catch (err) { if (/nutrium_at|whatsapp_at/.test(err?.message || '')) await run(supabase.from('appointment_reminders').insert(row)); else throw err; } // banco ainda sem as colunas
+      if (via === 'copy') await deliverNutrium({ name: ev.patient.name, kind: 'consulta_lembrete', text });
       if (via === 'whatsapp') {
         const url = whatsappUrl(ev.patient.phone, text);
         if (win) win.location.href = url; else window.open(url, '_blank');

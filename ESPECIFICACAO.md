@@ -1082,3 +1082,7 @@ no `extensao-nutrium/README.md`):
   11–21,9; 60+: 13–24,9. Massa muscular esquelética (% do peso; em kg é dividida pelo peso do mesmo dia): Janssen et
   al. 2002 — mínimo 37% (homens) e 27,6% (mulheres), sem teto; não aparece quando o que há é massa magra. Sem data de
   nascimento: aviso para cadastrar; menor de 18: aviso para usar as curvas de IMC por idade; sem sexo: só peso e IMC.
+- **Busca por nome nos questionários enviados e envio mais seguro** (16/12/2026): a lista **Questionários enviados**
+  tem uma busca por nome que procura em todos os envios (ignora o período). E o envio agora **grava primeiro e só depois
+  copia** a mensagem (questionários e lembretes de consulta): antes, se a gravação falhasse (internet ou login caído),
+  a mensagem já tinha sido copiada com um link que não existia no banco ("link inválido") e o envio não aparecia na lista.

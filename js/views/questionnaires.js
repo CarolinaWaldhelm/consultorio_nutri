@@ -3,7 +3,7 @@ import { html, useState, useEffect, useMemo, useRef } from '../lib/preact.js';
 import { attendedLastConsult } from '../lib/attended.js';
 import { loadChart } from './charts.js';
 import { supabase, run } from '../lib/db.js';
-import { fmtDate, daysBetween, todayISO, daysAgoLabel } from '../lib/util.js';
+import { fmtDate, daysBetween, todayISO, daysAgoLabel, norm } from '../lib/util.js';
 import { loadAgenda, consultationEvents, matchEvent, windowDays } from '../lib/agenda.js';
 import {
   planSends, consultSoonIds, newToken, formLink, channelColumn, sendStatus, fillMessage, whatsappUrl, whatsappNumber, dateOf, responseStats, durationLabel, durationText,
@@ -100,9 +100,11 @@ function SendsTab({ data, reload, goModels, onSent = () => {} }) {
     const text = fillMessage(message, p.name, formLink(token, via));
     // Abre a janela / copia já no clique (o navegador bloqueia depois).
     const win = via === 'whatsapp' ? window.open('', '_blank') : null;
-    if (via === 'copy') await deliverNutrium({ name: p.name, kind: 'questionario', text });
     try {
+      // Primeiro registra o envio; só depois copia/abre a mensagem. Assim um link nunca sai sem estar salvo
+      // (antes, se o registro falhasse, a mensagem já tinha sido copiada com um link que não existia: "link inválido").
       const [row] = await run(supabase.from('questionnaire_sends').insert({ patient_id: p.id, questionnaire_id: def.id, token, [channelColumn(via)]: new Date().toISOString() }).select('*'));
+      if (via === 'copy') await deliverNutrium({ name: p.name, kind: 'questionario', text });
       // O link anterior, se ainda não respondido, vence.
       await run(supabase.from('questionnaire_sends').update({ expired_at: new Date().toISOString() })
         .eq('patient_id', p.id).is('answered_at', null).is('expired_at', null).neq('id', row.id));
@@ -406,6 +408,7 @@ function SentList({ data }) {
   const [when, setWhen] = useState('hoje');
   const [day, setDay] = useState(() => { const d = new Date(todayISO() + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); }); // ontem
   const [ym, setYm] = useState(todayISO().slice(0, 7));
+  const [q, setQ] = useState(''); // busca por nome: procura em todos os envios (ignora o período)
   const [copied, setCopied] = useState(null);
   const [patch, setPatch] = useState({}); // envios atualizados agora (canal), sem recarregar
   const [phones, setPhones] = useState({}); // telefones digitados agora
@@ -421,12 +424,14 @@ function SentList({ data }) {
     return when === 'all' ? true : when === 'hoje' ? d === today : when === 'dia' ? d === day : d.slice(0, 7) === ym;
   };
   const sends = data.sends.map((x) => (patch[x.id] ? { ...x, ...patch[x.id] } : x));
-  const inPeriod = sends.filter(inWhen);
+  const words = norm(q).split(' ').filter(Boolean);
+  const byName = (x) => { const hay = norm(pById.get(x.patient_id)?.name || ''); return words.every((w) => hay.includes(w)); };
+  const inPeriod = words.length ? sends.filter(byName) : sends.filter(inWhen);
   const secondIds = useMemo(() => secondTryIds(data.sends), [data]);
   const matches = (x, k) => (k === 'todos' ? true : statusOf(x) === k);
   const count = (k) => inPeriod.filter((x) => matches(x, k)).length;
   const rows = inPeriod.filter((x) => matches(x, status));
-  const [shown, more] = usePaged(rows, status + when + day + ym);
+  const [shown, more] = usePaged(rows, status + when + day + ym + q);
 
   // Mandar de novo o mesmo link (não é envio novo), anotando o canal: ✉️ Nutrium ou 📲 WhatsApp.
   async function sendAgain(s, p, via) {
@@ -465,9 +470,13 @@ function SentList({ data }) {
           ${when === 'mes' && html`<span class="period-months"><select value=${ym} onChange=${(e) => setYm(e.target.value)} aria-label="Mês">${sendMonths.map((m) => html`<option value=${m}>${monthFull(m)}</option>`)}</select></span>`}
         </div>
       </div>
+      <div class="sent-search">
+        <input type="search" placeholder="🔍 Buscar paciente pelo nome (procura em todos os envios)" value=${q} onInput=${(e) => setQ(e.target.value)} aria-label="Buscar paciente" />
+        ${words.length > 0 && html`<span class="muted small">Mostrando todos os envios de “${q.trim()}”, de qualquer data.</span>`}
+      </div>
       <div class="seg" style="margin-bottom:8px">${STATUS_FILTERS.map(([k, l]) => html`<button class=${status === k ? 'on' : ''} onClick=${() => setStatus(k)}>${l} (${count(k)})</button>`)}</div>
       <${ErrorBox} error=${phoneErr} />
-      ${rows.length === 0 && html`<p class="muted">Nenhum envio com esse filtro.</p>`}
+      ${rows.length === 0 && html`<p class="muted">${words.length ? 'Nenhum questionário enviado para esse nome. Se você mandou e a pessoa diz que o link é inválido, o envio não ficou registrado: ela deve aparecer de novo na lista “a enviar”, lá em cima, para mandar um link novo.' : 'Nenhum envio com esse filtro.'}</p>`}
       ${rows.length > 0 && html`
         <div class="table-scroll">
           <table class="table">
