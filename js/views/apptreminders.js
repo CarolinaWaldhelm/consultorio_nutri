@@ -83,13 +83,16 @@ export function ApptRemindersTab({ data, reload }) {
   const seen = useRef(new Set());
   const template = data.settings.whatsapp_appt_message || DEFAULT_APPT_MESSAGE;
 
-  async function load() {
+  const want = useRef(date); // data pedida por último (ao correr os dias rápido, ignora as respostas antigas)
+  async function load(d = date) {
+    want.current = d;
     setError(null);
     try {
       const [{ source, list }, sent] = await Promise.all([
-        loadDayAppointments(date, data.patients),
-        run(supabase.from('appointment_reminders').select('*').eq('event_date', date)),
+        loadDayAppointments(d, data.patients),
+        run(supabase.from('appointment_reminders').select('*').eq('event_date', d)),
       ]);
+      if (want.current !== d) return;
       // Consulta remarcada para outro horário no mesmo dia: o lembrete já enviado continua sendo o mesmo (mesmo link),
       // então o horário guardado nele é atualizado para o novo (a página do link mostra o horário guardado). A resposta
       // anterior era para o horário antigo: volta para "sem resposta".
@@ -101,13 +104,17 @@ export function ApptRemindersTab({ data, reload }) {
         const fix = r.token ? { event_time: ev.time || null, response: null, response_note: null, response_prefs: null, responded_at: null } : { event_time: ev.time || null };
         try { await run(supabase.from('appointment_reminders').update(fix).eq('id', r.id)); Object.assign(r, fix); } catch (_) { /* tenta na próxima vez */ }
       }
-      setDay({ source, list, sent });
+      if (want.current !== d) return;
+      setDay({ date: d, source, list, sent });
     } catch (err) {
+      if (want.current !== d) return;
       setError(err);
-      setDay({ source: null, list: [], sent: [] });
+      setDay({ date: d, source: null, list: [], sent: [] });
     }
   }
-  useEffect(() => { setDay(null); setQueue(null); seen.current = new Set(); setSelected(new Set()); load(); }, [date, data]);
+  // Trocar de dia não apaga a tela (a página fica no mesmo lugar): a lista do dia anterior fica esmaecida até chegar a nova.
+  useEffect(() => { setQueue(null); seen.current = new Set(); setSelected(new Set()); load(date); }, [date, data]);
+  const loadingDay = !!day && day.date !== date;
 
   const groups = useMemo(() => (day ? apptReminderList({ events: day.list, sent: day.sent }) : null), [day]);
   // Quem entra na lista já vem marcado (desmarcados por você continuam desmarcados).
@@ -192,7 +199,7 @@ export function ApptRemindersTab({ data, reload }) {
   return html`
     <${ErrorBox} error=${error} />
     <${TodayCard} data=${data} />
-    <section class="card">
+    <section class=${'card' + (loadingDay ? ' is-loading' : '')}>
       <div class="card-title-row">
         <h2 class="card-title">📲 Enviar lembretes</h2>
         <div class="period-pick">
@@ -201,7 +208,7 @@ export function ApptRemindersTab({ data, reload }) {
         </div>
       </div>
       <p class="muted small" style="margin-top:0">
-        Consultas de <strong>${weekday(date)}, ${fmtDate(date)}</strong>
+        Consultas de <strong>${weekday(date)}, ${fmtDate(date)}</strong>${loadingDay ? html` <span class="muted">· carregando…</span>` : ''}
         ${day.source === 'google' ? ' (Google Agenda)' : day.source === 'nutrium' ? ' (planilha do Nutrium: conecte a agenda em Configurações para ver as marcações mais recentes)' : ''}.
         Na sexta, escolha a data de segunda para lembrar as consultas do início da semana.
         A mensagem leva um link para o paciente confirmar; a resposta aparece aqui sozinha.

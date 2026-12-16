@@ -903,3 +903,4 @@ a:hover { color: var(--primary-dark); }
 .stepper-input { position: absolute; left: 50%; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
 .period-range { display: inline-flex; align-items: center; gap: 6px; font-size: .88rem; color: var(--muted); }
 .period-range input { width: auto; padding: 3px 6px; font-size: .85rem; }
+.card.is-loading table, .card.is-loading .queue { opacity: .45; pointer-events: none; transition: opacity .15s; }
