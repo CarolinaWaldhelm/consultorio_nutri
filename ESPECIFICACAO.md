@@ -1086,3 +1086,7 @@ no `extensao-nutrium/README.md`):
   tem uma busca por nome que procura em todos os envios (ignora o período). E o envio agora **grava primeiro e só depois
   copia** a mensagem (questionários e lembretes de consulta): antes, se a gravação falhasse (internet ou login caído),
   a mensagem já tinha sido copiada com um link que não existia no banco ("link inválido") e o envio não aparecia na lista.
+- **Detalhe do erro nos links do paciente** (16/12/2026): a tela "Não foi possível abrir" (questionário e confirmação
+  de consulta) mostra embaixo, pequeno, "Detalhe para a nutricionista: …" — "sem conexão com o servidor (…)" quando o
+  celular não alcança o Supabase (internet, bloqueador, VPN, rede da empresa) ou "servidor CÓDIGO: mensagem" quando o
+  banco recusou. Pelo print dá para saber a causa.

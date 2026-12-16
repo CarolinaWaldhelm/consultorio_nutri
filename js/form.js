@@ -22,6 +22,14 @@ async function rpcRetry(name, args, tries = 4) {
   return last;
 }
 
+/** Detalhe curto do erro, mostrado pequeno na tela de erro (a paciente manda um print e dá para saber a causa). */
+function errDetail(err) {
+  const m = String(err?.message || err || '').slice(0, 140);
+  if (err?.code) return `servidor ${err.code}: ${m}`;
+  if (/fetch|load failed|network|internet|offline|timed? ?out|abort/i.test(m)) return `sem conexão com o servidor (${m})`;
+  return m || 'desconhecido';
+}
+
 function Done({ icon, title, text }) {
   return html`<div class="form-done"><div class="big">${icon}</div><h1>${title}</h1><p class="muted">${text}</p></div>`;
 }
@@ -34,7 +42,7 @@ function Form() {
 
   useEffect(() => {
     rpcRetry('get_questionnaire', { p_token: token }).then(({ data, error: err }) => {
-      if (err) setState({ status: 'error' });
+      if (err) setState({ status: 'error', detail: errDetail(err) });
       else setState(data);
     });
   }, []);
@@ -64,7 +72,8 @@ function Form() {
     case 'ok': break;
     case 'error': return html`<div class="form-done"><div class="big">📶</div><h1>Não foi possível abrir</h1>
       <p class="muted">A conexão falhou. Confira a internet (ou troque entre Wi-Fi e dados móveis) e toque em “Tentar de novo”.</p>
-      <p><button type="button" class="btn btn-primary" onClick=${() => location.reload()}>Tentar de novo</button></p></div>`;
+      <p><button type="button" class="btn btn-primary" onClick=${() => location.reload()}>Tentar de novo</button></p>
+      <p class="muted small" style="margin-top:18px;opacity:.7">Detalhe para a nutricionista: ${state.detail}</p></div>`;
     default: return html`<${Done} icon="🔗" title="Link inválido" text="Confira se o link foi copiado inteiro, ou peça um novo à sua nutricionista." />`;
   }
 

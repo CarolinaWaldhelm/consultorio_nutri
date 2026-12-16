@@ -36,6 +36,14 @@ async function rpcRetry(name, args, tries = 4) {
   }
   return last;
 }
+/** Detalhe curto do erro, mostrado pequeno na tela de erro (a paciente manda um print e dá para saber a causa). */
+function errDetail(err) {
+  const m = String(err?.message || err || '').slice(0, 140);
+  if (err?.code) return `servidor ${err.code}: ${m}`;
+  if (/fetch|load failed|network|internet|offline|timed? ?out|abort/i.test(m)) return `sem conexão com o servidor (${m})`;
+  return m || 'desconhecido';
+}
+
 function when(date, time) {
   const d = new Date(date + 'T12:00:00Z');
   return `${WEEKDAY[d.getUTCDay()]}, ${date.slice(8, 10)}/${date.slice(5, 7)}${time ? ` às ${time}` : ''}`;
@@ -60,7 +68,7 @@ function Confirm() {
   const [done, setDone] = useState(null);
 
   useEffect(() => {
-    rpcRetry('get_appointment', { p_token: token }).then(({ data, error: err }) => setSt(err ? { status: 'error' } : data));
+    rpcRetry('get_appointment', { p_token: token }).then(({ data, error: err }) => setSt(err ? { status: 'error', detail: errDetail(err) } : data));
   }, []);
 
   async function send(resp) {
@@ -82,7 +90,8 @@ function Confirm() {
   if (st.status === 'loading') return html`<div class="loading">Carregando…</div>`;
   if (st.status === 'error') return html`<div class="form-done"><div class="big">📶</div><h1>Não foi possível abrir</h1>
       <p class="muted">A conexão falhou. Confira a internet (ou troque entre Wi-Fi e dados móveis) e toque em “Tentar de novo”.</p>
-      <p><button type="button" class="btn btn-primary" onClick=${() => location.reload()}>Tentar de novo</button></p></div>`;
+      <p><button type="button" class="btn btn-primary" onClick=${() => location.reload()}>Tentar de novo</button></p>
+      <p class="muted small" style="margin-top:18px;opacity:.7">Detalhe para a nutricionista: ${st.detail}</p></div>`;
   if (st.status !== 'ok') return html`<${Done} icon="🔗" title="Link inválido" text="Confira se o link foi copiado inteiro, ou fale com a sua nutricionista." />`;
 
   if (done) {
