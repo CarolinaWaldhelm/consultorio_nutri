@@ -335,7 +335,7 @@ const lastDay = (ym) => { const [y, m] = ym.split('-').map(Number); return `${ym
 const MONTHS_FULL = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 export const monthFull = (ym) => { const n = MONTHS_FULL[Number(ym.slice(5, 7)) - 1]; return `${n[0].toUpperCase()}${n.slice(1)} de ${ym.slice(0, 4)}`; };
 /**
- * Seletor de período: 30 dias · 90 dias · Por mês · Desde o início. "Por mês" mostra UMA lista com os meses que têm
+ * (antigo seletor de período — hoje as estatísticas usam só o mês, ver usePeriod).
  * dados (activeMonths, "AAAA-MM"; sem a lista, todos os meses desde o primeiro registro), do mais recente ao mais antigo.
  */
 const WEEKDAY_SHORT = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -375,29 +375,31 @@ export function TextTabs({ options, value, onChange }) {
   return html`<span class="text-tabs">${options.map(([k, l]) => html`<button type="button" class=${value === k ? 'on' : ''} onClick=${() => onChange(k)}>${l}</button>`)}</span>`;
 }
 
+/** ‹ Mês › 📅 — setinhas andam um mês; o 📅 abre o calendário do aparelho para pular para um mês distante.
+ *  value/min/max no formato AAAA-MM. */
+export function MonthPick({ value, onChange, min, max }) {
+  const ref = useRef(null);
+  const open = () => { const el = ref.current; if (!el) return; try { el.showPicker(); } catch { el.focus(); el.click(); } };
+  const prev = addMonthsYM(value, -1), next = addMonthsYM(value, 1);
+  return html`
+    <div class="month-pick">
+      <button class="btn btn-sm btn-ghost" aria-label="Mês anterior" disabled=${min && prev < min} onClick=${() => onChange(prev)}>‹</button>
+      <strong>${monthFull(value)}</strong>
+      <button class="btn btn-sm btn-ghost" aria-label="Mês seguinte" disabled=${max && next > max} onClick=${() => onChange(next)}>›</button>
+      <button type="button" class="cal-btn" onClick=${open} title="Escolher outro mês no calendário" aria-label="Escolher outro mês no calendário">📅</button>
+      <input ref=${ref} class="stepper-input" type="month" min=${min || undefined} max=${max || undefined} value=${value} tabindex="-1" aria-hidden="true"
+        onChange=${(e) => e.target.value && onChange(e.target.value)} />
+    </div>`;
+}
+
+/** Período das estatísticas: só por mês (abre no mês mais recente com envios). */
 export function usePeriod(firstISO, today, activeMonths = null) {
   const curYM = today.slice(0, 7);
   const startYM = (firstISO || today).slice(0, 7) < curYM ? (firstISO || today).slice(0, 7) : curYM;
   const months = (activeMonths && activeMonths.length ? [...new Set(activeMonths)].sort() : [curYM]).reverse();
-  const [mode, setMode] = useState('mes');
   const [ym, setYm] = useState(null);
-  const [span, setSpan] = useState(null); // intervalo escolhido: { from, to } (dias)
-  const chosen = ym || months[0] || curYM; // abre no mês mais recente com envios
-  const minus = (n) => { const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
-  const sp = span || { from: minus(30), to: today };
-  const range = mode === 'all' ? { from: null, to: null }
-    : mode === 'int' ? { from: sp.from || null, to: sp.to || null }
-    : { from: `${chosen}-01`, to: lastDay(chosen) };
-  const el = html`
-    <div class="period-pick">
-      <${TextTabs} options=${[['mes', 'Mês'], ['int', 'Intervalo'], ['all', 'Desde o início']]} value=${mode} onChange=${setMode} />
-      ${mode === 'mes' && html`<${Stepper} kind="month" value=${chosen} onChange=${setYm} min=${startYM} max=${curYM} />`}
-      ${mode === 'int' && html`
-        <span class="period-range">
-          de <input type="date" value=${sp.from} max=${sp.to || today} onChange=${(e) => setSpan({ ...sp, from: e.target.value })} aria-label="De" />
-          até <input type="date" value=${sp.to} min=${sp.from} max=${today} onChange=${(e) => setSpan({ ...sp, to: e.target.value })} aria-label="Até" />
-        </span>`}
-    </div>`;
-  const key = `${mode}|${range.from}|${range.to}`;
-  return [range, el, key];
+  const chosen = ym || months[0] || curYM;
+  const range = { from: `${chosen}-01`, to: lastDay(chosen) };
+  const el = html`<${MonthPick} value=${chosen} onChange=${setYm} min=${startYM} max=${curYM} />`;
+  return [range, el, chosen];
 }

@@ -7,7 +7,7 @@ import { loadAgenda, consultationEvents, matchEvent, hasEnded } from '../lib/age
 import { fillApptMessage, DEFAULT_APPT_MESSAGE, DEFAULT_RETURN_MESSAGE, fillReturnMessage, DEFAULT_RECENT_RETURN_MESSAGE, RECENT_RETURN_DAYS, DEFAULT_REBOOK_MESSAGE, fillRebookMessage, DEFAULT_NOSHOW_MESSAGE, fillNoShowMessage, WAIT_FIRST_MIN, WAIT_RETURN_MIN } from '../lib/questionnaires.js';
 import { attendanceOf, reminderOutcomes } from '../lib/appointments.js';
 import { syncSnapshot, cancelledEvents } from '../lib/snapshot.js';
-import { ErrorBox, Loading, AutoText } from './common.js';
+import { ErrorBox, Loading, AutoText, MonthPick } from './common.js';
 import { ApptRemindersTab } from './apptreminders.js';
 
 async function loadBase() {
@@ -141,10 +141,7 @@ function StatsTab({ data }) {
   }, []);
   // Estatística do mês (zera na virada do mês); dá para ver os meses anteriores.
   const [ym, setYm] = useState(thisMonth);
-  const pickRef = useRef(null);
-  const openPick = () => { const el = pickRef.current; if (!el) return; try { el.showPicker(); } catch { el.focus(); el.click(); } };
   const firstYm = (first || today).slice(0, 7);
-  const shift = (n) => { const [y, m] = ym.split('-').map(Number); const v = new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); if (v >= firstYm && v <= thisMonth) setYm(v); };
   const [past, setPast] = useState(null);
   // Só as consultas que receberam lembrete, a partir do primeiro lembrete enviado.
   useEffect(() => {
@@ -169,13 +166,7 @@ function StatsTab({ data }) {
     <section class="card">
       <div class="card-title-row">
         <h2 class="card-title">📊 Confirmação e comparecimento</h2>
-        <div class="month-pick">
-          <button class="btn btn-sm btn-ghost" aria-label="Mês anterior" disabled=${ym <= firstYm} onClick=${() => shift(-1)}>‹</button>
-          <strong>${monthLabel(ym)}</strong>
-          <button class="btn btn-sm btn-ghost" aria-label="Mês seguinte" disabled=${ym >= thisMonth} onClick=${() => shift(1)}>›</button>
-          <button type="button" class="cal-btn" onClick=${openPick} title="Escolher outro mês no calendário" aria-label="Escolher outro mês no calendário">📅</button>
-          <input ref=${pickRef} class="stepper-input" type="month" min=${firstYm} max=${thisMonth} value=${ym} tabindex="-1" aria-hidden="true" onChange=${(e) => e.target.value && setYm(e.target.value)} />
-        </div>
+        <${MonthPick} value=${ym} onChange=${setYm} min=${firstYm} max=${thisMonth} />
       </div>
       ${!past ? html`<${Loading} />` : known === 0 ? html`<p class="muted">Nenhuma consulta com lembrete e comparecimento marcado em ${monthLabel(ym).toLowerCase()}.</p>` : html`
         <div class="pie-row">
