@@ -158,15 +158,20 @@ function Report({ data, parts, message, brand, images = new Map(), edits = {}, p
     if (body.length) chartRows(body.map(({ m, points }) => ({ key: m.key, label: m.label, unit: m.unit, points })), C.green, 'bc');
     else add('b-none', html`<p class="rpt-muted">Ainda não há medidas suficientes para os gráficos.</p>`);
   }
-  // Evolução em fotos (antes × depois), logo depois da composição corporal: uma linha por posição.
-  if (photos && photos.rows.length) {
+  // Evolução em fotos, logo depois da composição corporal: um ou dois comparativos (desde o início; de agora),
+  // cada um com uma linha por posição.
+  const phCmp = (photos || []).filter((c) => c.rows.length);
+  if (phCmp.length) {
     add('h-ph', h2(C.terra, 'Evolução em fotos'), { keepNext: true });
-    add('ph-head', html`<div class="rpt-ph-grid rpt-ph-dates"><div>Antes · ${fmtDate(photos.a)}</div><div>Depois · ${fmtDate(photos.b)}</div></div>`, { keepNext: true });
-    photos.rows.forEach((r, i) => add('ph-' + i, html`
-      <div class="rpt-ph-pose">${r.label}</div>
-      <div class="rpt-ph-grid">
-        ${[r.left, r.right].map((list) => html`<div class="rpt-ph-cell">${list.length ? list.map((src) => html`<img src=${src} alt="" />`) : html`<span class="rpt-muted">sem foto</span>`}</div>`)}
-      </div>`));
+    phCmp.forEach((c, n) => {
+      if (phCmp.length > 1) add('ph-t' + n, html`<div class="rpt-ph-title">${c.title}</div>`, { keepNext: true });
+      add('ph-head' + n, html`<div class="rpt-ph-grid rpt-ph-dates"><div>${fmtDate(c.a)}</div><div>${fmtDate(c.b)}</div></div>`, { keepNext: true });
+      c.rows.forEach((r, i) => add('ph-' + n + '-' + i, html`
+        <div class="rpt-ph-pose">${r.label}</div>
+        <div class="rpt-ph-grid">
+          ${[r.left, r.right].map((list) => html`<div class="rpt-ph-cell">${list.length ? list.map((src) => html`<img src=${src} alt="" />`) : html`<span class="rpt-muted">sem foto</span>`}</div>`)}
+        </div>`));
+    });
   }
   const { lastCombo, text: baseCombo } = comboOf(data);
   // Ajustes feitos só para este PDF (janela do relatório): trocam o texto sem mudar os textos prontos.
@@ -508,13 +513,21 @@ export function ReportModal({ data, onClose }) {
   const [edits, setEdits] = useState({});
   // Fotos de evolução: lista leve (sem a imagem); as imagens das duas datas escolhidas são buscadas ao gerar.
   const [phList, setPhList] = useState([]);
-  const [phA, setPhA] = useState(null), [phB, setPhB] = useState(null);
+  // Dois comparativos: desde o início (primeira × última) e de agora (penúltima × última).
+  const [cmp, setCmp] = useState([]);
+  const setC = (i, patch) => setCmp((l) => l.map((c, k) => (k === i ? { ...c, ...patch } : c)));
   useEffect(() => {
     run(supabase.from('body_photos').select('id, taken_on, pose').eq('patient_id', data.patient.id).order('taken_on').order('created_at'))
       .then((rows) => {
         setPhList(rows);
         const ds = [...new Set(rows.map((r) => r.taken_on))];
-        if (ds.length) { setPhA(ds[0]); setPhB(ds[ds.length - 1]); setParts((p) => ({ ...p, photos: true })); }
+        if (!ds.length) return;
+        const last = ds[ds.length - 1];
+        setCmp([
+          { title: 'Desde o início', hint: 'primeira × última', on: true, a: ds[0], b: last },
+          { title: 'De agora', hint: 'penúltima × última', on: ds.length > 2, a: ds[Math.max(0, ds.length - 2)], b: last },
+        ]);
+        setParts((p) => ({ ...p, photos: true }));
       }).catch(() => setPhList([]));
   }, []);
   const phDates = [...new Set(phList.map((r) => r.taken_on))];
@@ -535,11 +548,15 @@ export function ReportModal({ data, onClose }) {
             Vá em <a href="#/config" onClick=${onClose}>⚙️ Configurações → Relatório em PDF</a>, envie a logo, preencha os dados e clique em Salvar.</p>`)}
       <label class="checkbox-line"><input type="checkbox" checked=${parts.body} onChange=${() => toggle('body')} /> Composição corporal (peso, IMC e gráficos)</label>
       ${phDates.length > 0 && html`
-        <label class="checkbox-line"><input type="checkbox" checked=${!!parts.photos} onChange=${() => toggle('photos')} /> Evolução em fotos (antes × depois, logo depois da composição corporal)</label>
-        ${parts.photos && html`<div class="rpt-ph-pick">
-          Antes <select value=${phA} onChange=${(e) => setPhA(e.target.value)}>${phDates.map((d) => html`<option value=${d}>${fmtDate(d)}</option>`)}</select>
-          Depois <select value=${phB} onChange=${(e) => setPhB(e.target.value)}>${phDates.map((d) => html`<option value=${d}>${fmtDate(d)}</option>`)}</select>
-        </div>`}`}
+        <label class="checkbox-line"><input type="checkbox" checked=${!!parts.photos} onChange=${() => toggle('photos')} /> Evolução em fotos (logo depois da composição corporal)</label>
+        ${parts.photos && cmp.map((c, i) => html`<div class="rpt-ph-pick">
+          <label><input type="checkbox" checked=${c.on} onChange=${() => setC(i, { on: !c.on })} /> <strong>${c.title}</strong> <span class="muted small">(${c.hint})</span></label>
+          ${c.on && html`<span>
+            <select value=${c.a} onChange=${(e) => setC(i, { a: e.target.value })} aria-label="Foto de antes">${phDates.map((d) => html`<option value=${d}>${fmtDate(d)}</option>`)}</select>
+            × <select value=${c.b} onChange=${(e) => setC(i, { b: e.target.value })} aria-label="Foto de depois">${phDates.map((d) => html`<option value=${d}>${fmtDate(d)}</option>`)}</select>
+          </span>`}
+        </div>`)}
+        ${parts.photos && phDates.length === 2 && html`<p class="muted small" style="margin:0 0 8px 26px">Só há fotos de 2 datas: “desde o início” e “de agora” seriam iguais.</p>`}`}
       <label class="checkbox-line"><input type="checkbox" checked=${parts.combinados} disabled=${!hasCombo} onChange=${() => toggle('combinados')} /> Combinados (da última consulta e os ligados na ficha)${hasCombo ? '' : ' (nenhum)'}</label>
       <label class="checkbox-line"><input type="checkbox" checked=${parts.questions} onChange=${() => toggle('questions')} /> Questionários semanais (uma resposta: a resposta completa; várias: gráficos e as respostas escritas de cada data)</label>
       <label class="checkbox-line"><input type="checkbox" checked=${parts.labs} onChange=${() => toggle('labs')} /> Exames laboratoriais (tabela com o último resultado e o anterior)</label>
@@ -557,8 +574,10 @@ export function ReportModal({ data, onClose }) {
           try { images = await loadTextImages(texts.flatMap(imageIds)); } catch (_) { /* sem as imagens */ }
           await Promise.all([...images.values()].map(imageCuts)); // onde cada imagem pode ser dividida entre folhas
           let photos = null;
-          if (parts.photos && phA && phB) {
-            const chosen = phList.filter((r) => r.taken_on === phA || r.taken_on === phB);
+          const want = parts.photos ? cmp.filter((c) => c.on && c.a && c.b) : [];
+          if (want.length) {
+            const ds = new Set(want.flatMap((c) => [c.a, c.b]));
+            const chosen = phList.filter((r) => ds.has(r.taken_on));
             try {
               const got = new Map();
               for (let i = 0; i < chosen.length; i += 8) {
@@ -566,8 +585,8 @@ export function ReportModal({ data, onClose }) {
                 rows.forEach((r) => got.set(r.id, r.data));
               }
               const of = (d, k) => chosen.filter((r) => r.taken_on === d && r.pose === k && got.has(r.id)).map((r) => got.get(r.id));
-              const rows = PH_POSES.map(([k, label]) => ({ label, left: of(phA, k), right: of(phB, k) })).filter((r) => r.left.length || r.right.length);
-              photos = { a: phA, b: phB, rows };
+              photos = want.map((c) => ({ title: c.title, a: c.a, b: c.b,
+                rows: PH_POSES.map(([k, label]) => ({ label, left: of(c.a, k), right: of(c.b, k) })).filter((r) => r.left.length || r.right.length) }));
             } catch (_) { /* sem as fotos */ }
           }
           printReport({ data, parts, message: message.trim(), brand: brand || {}, images, edits, photos }); onClose();
