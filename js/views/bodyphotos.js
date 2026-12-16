@@ -19,6 +19,38 @@ async function loadData(ids) {
   }
 }
 
+async function updatePhoto(id, patch) {
+  await run(supabase.from('body_photos').update(patch).eq('id', id));
+  return { id, ...patch };
+}
+const deletePhoto = (id) => run(supabase.from('body_photos').delete().eq('id', id));
+
+/** Foto grande, com data e posição para corrigir, e o botão de apagar. */
+function EditPhoto({ photo, onClose, onSaved, onDelete }) {
+  const [date, setDate] = useState(photo.taken_on);
+  const [pose, setPose] = useState(photo.pose);
+  const [err, setErr] = useState(null);
+  const dirty = date !== photo.taken_on || pose !== photo.pose;
+  async function save() {
+    if (!date) return;
+    try { onSaved(await updatePhoto(photo.id, { taken_on: date, pose })); } catch (e) { setErr(e); }
+  }
+  return html`
+    <${Modal} title=${`📸 ${POSE_LABEL[photo.pose]} · ${fmtDate(photo.taken_on)}`} onClose=${onClose} wide>
+      <div class="ph-zoom"><img src=${dataCache.get(photo.id)} alt="" /></div>
+      <div class="ph-edit">
+        <label>Data da foto <input type="date" value=${date} max=${todayISO()} onInput=${(e) => setDate(e.target.value)} /></label>
+        <span class="ph-poses">${POSES.map(([k, l]) => html`<button type="button" class=${pose === k ? 'on' : ''} onClick=${() => setPose(k)}>${l}</button>`)}</span>
+      </div>
+      <${ErrorBox} error=${err} />
+      <div class="actions">
+        <button class="btn btn-danger-ghost" onClick=${onDelete}>🗑️ Apagar foto</button>
+        <button class="btn" onClick=${onClose}>Fechar</button>
+        <button class="btn btn-primary" disabled=${!dirty} onClick=${save}>Salvar correção</button>
+      </div>
+    <//>`;
+}
+
 export function PhotoEvolution({ patientId }) {
   const [list, setList] = useState(null); // sem a imagem (só id, data, posição): leve
   const [open, setOpen] = useState(false);
@@ -48,16 +80,23 @@ export function PhotoEvolution({ patientId }) {
 
   async function remove(p) {
     if (!confirm(`Apagar esta foto (${POSE_LABEL[p.pose]}, ${fmtDate(p.taken_on)})?`)) return;
-    await run(supabase.from('body_photos').delete().eq('id', p.id));
+    await deletePhoto(p.id);
     setList((l) => l.filter((x) => x.id !== p.id));
     setZoom(null);
   }
+  const changed = (row) => setList((l) => l.map((x) => (x.id === row.id ? { ...x, ...row } : x)).sort((x, y) => x.taken_on.localeCompare(y.taken_on)));
 
   const Img = (p) => {
     const src = dataCache.get(p.id);
-    return html`<button type="button" class="ph-img" onClick=${() => setZoom(p)} title="Ampliar">
-      ${src ? html`<img src=${src} alt=${`${POSE_LABEL[p.pose]} em ${fmtDate(p.taken_on)}`} />` : html`<span class="muted small">carregando…</span>`}
-    </button>`;
+    return html`<div class="ph-photo">
+      <button type="button" class="ph-img" onClick=${() => setZoom(p)} title="Ampliar">
+        ${src ? html`<img src=${src} alt=${`${POSE_LABEL[p.pose]} em ${fmtDate(p.taken_on)}`} />` : html`<span class="muted small">carregando…</span>`}
+      </button>
+      <div class="ph-tools">
+        <button type="button" onClick=${() => setZoom(p)} title="Corrigir data ou posição">✏️ Corrigir</button>
+        <button type="button" class="ph-del" onClick=${() => remove(p).catch(setErr)} title="Apagar esta foto">🗑️ Apagar</button>
+      </div>
+    </div>`;
   };
   const DatePick = (value, onChange) => html`
     <select class="ph-date" value=${value} onChange=${(e) => onChange(e.target.value)}>
@@ -101,25 +140,14 @@ export function PhotoEvolution({ patientId }) {
               </div>`)}
           </div>`}`}
       ${adding && html`<${AddPhotos} patientId=${patientId} onClose=${() => setAdding(false)}
-        onSaved=${(row) => { setList((l) => [...(l || []), row].sort((x, y) => x.taken_on.localeCompare(y.taken_on))); setOpen(true); }} />`}
-      ${zoom && html`
-        <${Modal} title=${`${POSE_LABEL[zoom.pose]} · ${fmtDate(zoom.taken_on)}`} onClose=${() => setZoom(null)} wide>
-          <div class="ph-zoom"><img src=${dataCache.get(zoom.id)} alt="" /></div>
-          <div class="actions">
-            <select value=${zoom.pose} onChange=${async (e) => {
-              const pose = e.target.value;
-              await run(supabase.from('body_photos').update({ pose }).eq('id', zoom.id));
-              setList((l) => l.map((x) => (x.id === zoom.id ? { ...x, pose } : x))); setZoom({ ...zoom, pose });
-            }} aria-label="Posição">${POSES.map(([k, l]) => html`<option value=${k}>${l}</option>`)}</select>
-            <button class="btn btn-danger-ghost" onClick=${() => remove(zoom)}>Apagar foto</button>
-            <button class="btn" onClick=${() => setZoom(null)}>Fechar</button>
-          </div>
-        <//>`}
+        onSaved=${(row) => { setList((l) => [...(l || []), row].sort((x, y) => x.taken_on.localeCompare(y.taken_on))); setOpen(true); }}
+        onChanged=${changed} onRemoved=${(id) => setList((l) => l.filter((x) => x.id !== id))} />`}
+      ${zoom && html`<${EditPhoto} photo=${zoom} onClose=${() => setZoom(null)} onSaved=${(row) => { changed(row); setZoom(null); }} onDelete=${() => remove(zoom).catch(setErr)} />`}
     </div>`;
 }
 
 /** Janela de adicionar: escolhe a data e a posição, depois cola (Ctrl+V) ou escolhe arquivos. Cada foto é salva na hora. */
-function AddPhotos({ patientId, onClose, onSaved }) {
+function AddPhotos({ patientId, onClose, onSaved, onChanged, onRemoved }) {
   const [date, setDate] = useState(todayISO());
   const [pose, setPose] = useState('frente');
   const [busy, setBusy] = useState(0);
@@ -167,7 +195,20 @@ function AddPhotos({ patientId, onClose, onSaved }) {
       ${busy > 0 && html`<p class="muted small">Salvando ${busy} foto(s)…</p>`}
       <${ErrorBox} error=${err} />
       ${done.length > 0 && html`
-        <div class="ph-added">${done.map((p) => html`<figure><img src=${dataCache.get(p.id)} alt="" /><figcaption>${POSE_LABEL[p.pose]} · ${fmtDate(p.taken_on)}</figcaption></figure>`)}</div>`}
+        <p class="muted small" style="margin:12px 0 4px">Fotos salvas agora (dá para trocar a posição ou tirar):</p>
+        <div class="ph-added">${done.map((p) => html`<figure>
+          <img src=${dataCache.get(p.id)} alt="" />
+          <figcaption>
+            <select value=${p.pose} aria-label="Posição" onChange=${async (e) => {
+              try { const row = await updatePhoto(p.id, { pose: e.target.value }); setDone((d) => d.map((x) => (x.id === p.id ? { ...x, ...row } : x))); onChanged(row); } catch (er) { setErr(er); }
+            }}>${POSES.map(([k, l]) => html`<option value=${k}>${l}</option>`)}</select>
+            <button type="button" class="ph-x" title="Tirar esta foto" onClick=${async () => {
+              if (!confirm('Tirar esta foto?')) return;
+              try { await deletePhoto(p.id); setDone((d) => d.filter((x) => x.id !== p.id)); onRemoved(p.id); } catch (er) { setErr(er); }
+            }}>🗑️</button>
+          </figcaption>
+          <span class="muted small">${fmtDate(p.taken_on)}</span>
+        </figure>`)}</div>`}
       <div class="actions"><button class="btn btn-primary" onClick=${onClose}>${done.length ? 'Pronto' : 'Fechar'}</button></div>
     <//>`;
 }
