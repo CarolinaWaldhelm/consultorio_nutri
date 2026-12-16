@@ -158,7 +158,7 @@ function Report({ data, parts, message, brand, images = new Map(), edits = {}, p
     if (body.length) chartRows(body.map(({ m, points }) => ({ key: m.key, label: m.label, unit: m.unit, points })), C.green, 'bc');
     else add('b-none', html`<p class="rpt-muted">Ainda não há medidas suficientes para os gráficos.</p>`);
   }
-  // Evolução em fotos, logo depois da composição corporal: um ou dois comparativos (desde o início; de agora),
+  // Evolução em fotos, logo depois da composição corporal: um ou dois comparativos (primeiro "de agora", depois "desde o início", a pedido dela),
   // cada um com uma linha por posição.
   const phCmp = (photos || []).filter((c) => c.rows.length);
   if (phCmp.length) {
@@ -513,7 +513,7 @@ export function ReportModal({ data, onClose }) {
   const [edits, setEdits] = useState({});
   // Fotos de evolução: lista leve (sem a imagem); as imagens das duas datas escolhidas são buscadas ao gerar.
   const [phList, setPhList] = useState([]);
-  // Dois comparativos: desde o início (primeira × última) e de agora (penúltima × última).
+  // Dois comparativos, nesta ordem: de agora (penúltima × última) e desde o início (primeira × última).
   const [cmp, setCmp] = useState([]);
   const setC = (i, patch) => setCmp((l) => l.map((c, k) => (k === i ? { ...c, ...patch } : c)));
   useEffect(() => {
@@ -524,8 +524,8 @@ export function ReportModal({ data, onClose }) {
         if (!ds.length) return;
         const last = ds[ds.length - 1];
         setCmp([
-          { title: 'Desde o início', hint: 'primeira × última', on: true, a: ds[0], b: last },
           { title: 'De agora', hint: 'penúltima × última', on: ds.length > 2, a: ds[Math.max(0, ds.length - 2)], b: last },
+          { title: 'Desde o início', hint: 'primeira × última', on: true, a: ds[0], b: last },
         ]);
         setParts((p) => ({ ...p, photos: true }));
       }).catch(() => setPhList([]));
