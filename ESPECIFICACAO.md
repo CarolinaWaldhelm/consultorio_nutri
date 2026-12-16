@@ -1098,3 +1098,5 @@ no `extensao-nutrium/README.md`):
   → **Evolução semanal** (desde a 1ª resposta) → **Respostas escritas** (perguntas abertas: cada pergunta com as
   respostas da mais recente para a mais antiga, com a data) → gráficos das notas, se houver → Histórico de respostas
   (fechado, abre data por data, como antes).
+- **Período das estatísticas dos questionários** (16/12/2026): só **Por mês** (padrão, abre no mês mais recente com
+  envios) · **Intervalo** · **Desde o início**. Saíram "30 dias" e "90 dias".

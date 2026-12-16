@@ -341,7 +341,7 @@ export function usePeriod(firstISO, today, activeMonths = null) {
   const curYM = today.slice(0, 7);
   const startYM = (firstISO || today).slice(0, 7) < curYM ? (firstISO || today).slice(0, 7) : curYM;
   const months = (activeMonths && activeMonths.length ? [...new Set(activeMonths)].sort() : monthsBetween(startYM, curYM)).reverse();
-  const [mode, setMode] = useState('30');
+  const [mode, setMode] = useState('mes');
   const [ym, setYm] = useState(null);
   const [span, setSpan] = useState(null); // intervalo escolhido: { from, to } (dias)
   const chosen = ym && months.includes(ym) ? ym : months[0] || curYM;
@@ -353,7 +353,7 @@ export function usePeriod(firstISO, today, activeMonths = null) {
     : { from: minus(Number(mode)), to: null };
   const el = html`
     <div class="period-pick">
-      <div class="seg">${[['30', '30 dias'], ['90', '90 dias'], ['mes', 'Por mês'], ['int', 'Intervalo'], ['all', 'Desde o início']].map(([k, l]) => html`
+      <div class="seg">${[['mes', 'Por mês'], ['int', 'Intervalo'], ['all', 'Desde o início']].map(([k, l]) => html`
         <button class=${mode === k ? 'on' : ''} onClick=${() => setMode(k)}>${l}</button>`)}</div>
       ${mode === 'mes' && html`
         <span class="period-months">
