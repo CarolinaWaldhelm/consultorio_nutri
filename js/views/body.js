@@ -8,6 +8,7 @@ import { copyText } from '../lib/prompts.js';
 import { bmi } from '../lib/energy.js';
 import { Modal, ErrorBox, AutoText } from './common.js';
 import { MetricChart } from './charts.js';
+import { PhotoEvolution } from './bodyphotos.js';
 
 export const fmtNum = (n, d = 1) => Number(n).toLocaleString('pt-BR', { maximumFractionDigits: d });
 
@@ -67,7 +68,7 @@ export function fatDeltaText(fat) {
   return [f1.kg != null && f0.kg != null && `${signed(f1.kg - f0.kg)} kg`, f1.pct != null && f0.pct != null && `${signed(f1.pct - f0.pct)}%`].filter(Boolean).join(' · ');
 }
 
-export function BodyCard({ measurements, age, sex, onAdd, onEdit, onDeleted }) {
+export function BodyCard({ measurements, age, sex, onAdd, onEdit, onDeleted, patientId }) {
   const [showHistory, setShowHistory] = useState(false);
   const weight = latestOf(measurements, 'peso');
   const height = latestOf(measurements, 'altura');
@@ -151,6 +152,7 @@ export function BodyCard({ measurements, age, sex, onAdd, onEdit, onDeleted }) {
                 </tr>`)}
             </tbody>
           </table>`}`}
+      ${patientId && html`<${PhotoEvolution} patientId=${patientId} />`}
     </section>`;
 }
 

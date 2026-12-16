@@ -140,6 +140,7 @@ export function PatientPage({ id }) {
       <${PendingExamBanner} patient=${patient} consultations=${consultations} onSaved=${replaceConsultation} />
       <${SummaryCard} data=${data} />
       <${BodyCard}
+        patientId=${patient.id}
         measurements=${measurements}
         age=${ageFrom(patient.birth_date)}
         sex=${patient.sex}
