@@ -888,3 +888,18 @@ a:hover { color: var(--primary-dark); }
 .forecast { border: 1px dashed var(--line); border-radius: 10px; padding: 8px 12px; margin-bottom: 8px; }
 .forecast-list { margin: 4px 0 0; padding-left: 18px; }
 .forecast-list li { padding: 2px 0; }
+/* Controle de período: abas só de texto + ‹ rótulo › (clicar no rótulo abre o calendário) */
+.period-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.text-tabs { display: inline-flex; gap: 2px; }
+.text-tabs button { border: 0; background: none; padding: 4px 8px; border-radius: 6px; font-size: .86rem; color: var(--muted); cursor: pointer; }
+.text-tabs button:hover { color: var(--text, #333); }
+.text-tabs button.on { color: var(--primary-dark, var(--primary)); font-weight: 700; background: var(--primary-soft, #eef1ea); }
+.stepper { position: relative; display: inline-flex; align-items: center; gap: 2px; }
+.stepper-arrow { border: 0; background: none; width: 28px; height: 28px; border-radius: 6px; font-size: 1.15rem; line-height: 1; cursor: pointer; color: var(--text, #333); padding: 0; }
+.stepper-arrow:hover:not(:disabled) { background: var(--primary-soft, #eef1ea); }
+.stepper-arrow:disabled { opacity: .3; cursor: default; }
+.stepper-label { border: 0; background: none; font-weight: 700; font-size: .92rem; padding: 4px 6px; border-radius: 6px; cursor: pointer; color: var(--text, #333); min-width: 120px; text-align: center; }
+.stepper-label:hover { background: var(--primary-soft, #eef1ea); }
+.stepper-input { position: absolute; left: 50%; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+.period-range { display: inline-flex; align-items: center; gap: 6px; font-size: .88rem; color: var(--muted); }
+.period-range input { width: auto; padding: 3px 6px; font-size: .85rem; }

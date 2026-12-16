@@ -7,7 +7,7 @@ import { loadAgenda, consultationEvents, matchEvent, hasEnded } from '../lib/age
 import { apptReminderList, fillApptMessage, whatsappUrl, whatsappNumber, channelColumn, newToken, confirmLink, DEFAULT_APPT_MESSAGE, fillRebookMessage, DEFAULT_REBOOK_MESSAGE, fillNoShowMessage, DEFAULT_NOSHOW_MESSAGE } from '../lib/questionnaires.js';
 import { RESPONSE_LABEL, prefsText, attendanceOf, STATUS_LABEL, CANCEL_REASONS, lateAfterConfirm } from '../lib/appointments.js';
 import { syncSnapshot, cancelledEvents } from '../lib/snapshot.js';
-import { ErrorBox, Loading, CopyName } from './common.js';
+import { ErrorBox, Loading, CopyName, Stepper } from './common.js';
 import { deliverNutrium } from '../lib/nutriumext.js';
 
 /** Resposta do lembrete + "💬 Confirmou por mensagem": quem não clicou no link e respondeu por mensagem (WhatsApp/Nutrium)
@@ -195,9 +195,9 @@ export function ApptRemindersTab({ data, reload }) {
     <section class="card">
       <div class="card-title-row">
         <h2 class="card-title">📲 Enviar lembretes</h2>
-        <div class="row-actions">
-          <button class=${'btn btn-sm' + (date === plusDays(today, 1) ? ' btn-primary' : '')} onClick=${() => setDate(plusDays(today, 1))}>Amanhã</button>
-          <input type="date" class="date-pick" value=${date} min=${today} onInput=${(e) => e.target.value && setDate(e.target.value)} />
+        <div class="period-pick">
+          <${Stepper} kind="date" value=${date} onChange=${setDate} min=${today} />
+          ${date !== plusDays(today, 1) && html`<button type="button" class="link-btn small" onClick=${() => setDate(plusDays(today, 1))}>voltar para amanhã</button>`}
         </div>
       </div>
       <p class="muted small" style="margin-top:0">

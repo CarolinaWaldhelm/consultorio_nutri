@@ -1111,3 +1111,9 @@ no `extensao-nutrium/README.md`):
   `response_via = 'mensagem'`; aparece com a etiqueta "sem lembrete" (sem os botões de reenviar) e "desfazer" apaga o
   registro. **Estatísticas:** conta como consulta com lembrete confirmada. Se o horário mudar depois, o registro só
   acompanha o horário novo e continua confirmado.
+- **Controle de período mais limpo** (16/12/2026): um só padrão (`Stepper` e `TextTabs` em `common.js`) — abas só de
+  texto (sem caixa) e, ao lado, **‹ rótulo ›**: as setinhas andam um dia/mês e clicar no rótulo abre o calendário do
+  aparelho (sem campo de data à mostra). Estatísticas dos questionários: Mês · Intervalo · Desde o início. Questionários
+  enviados: Dia ("Hoje · qua 16/12", "voltar para hoje") · Mês · Tudo. **Enviar lembretes**: só ‹ Amanhã · qui 17/12 ›
+  (saiu o botão "Amanhã" e o campo de data; "voltar para amanhã" quando estiver em outro dia). As estatísticas dos
+  lembretes continuam como estavam.

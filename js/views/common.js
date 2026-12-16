@@ -1,5 +1,6 @@
 import { html, render, useEffect, useLayoutEffect, useRef, useState } from '../lib/preact.js';
 import { whatsappNumber } from '../lib/questionnaires.js';
+import { todayISO } from '../lib/util.js';
 import { supabase, run } from '../lib/db.js';
 import { applyFormat, TextImage, lineType, setImageOpts, IMG_SIZES, IMG_ALIGNS } from '../lib/richtext.js';
 import { saveTextImage, imageIds } from '../lib/textimages.js';
@@ -337,40 +338,61 @@ export const monthFull = (ym) => { const n = MONTHS_FULL[Number(ym.slice(5, 7)) 
  * Seletor de período: 30 dias · 90 dias · Por mês · Desde o início. "Por mês" mostra UMA lista com os meses que têm
  * dados (activeMonths, "AAAA-MM"; sem a lista, todos os meses desde o primeiro registro), do mais recente ao mais antigo.
  */
-/** Lista de meses (mais recente primeiro) com setinhas: ‹ mês anterior · › mês seguinte. */
-export function MonthArrows({ months, value, onChange }) {
-  const i = months.indexOf(value);
-  return html`<span class="nav-arrows">
-    <button type="button" class="arrow-btn" disabled=${i < 0 || i >= months.length - 1} onClick=${() => onChange(months[i + 1])} aria-label="Mês anterior" title="Mês anterior">‹</button>
-    <select value=${value} onChange=${(e) => onChange(e.target.value)} aria-label="Mês">${months.map((m) => html`<option value=${m}>${monthFull(m)}</option>`)}</select>
-    <button type="button" class="arrow-btn" disabled=${i <= 0} onClick=${() => onChange(months[i - 1])} aria-label="Mês seguinte" title="Mês seguinte">›</button>
+const WEEKDAY_SHORT = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const addDaysISO = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const addMonthsYM = (ym, n) => { const d = new Date(ym + '-15T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); };
+/** "Hoje · qua 16/12", "Amanhã · qui 17/12", "seg 21/12". */
+export function dayLabel(iso, today = todayISO()) {
+  const w = WEEKDAY_SHORT[new Date(iso + 'T12:00:00Z').getUTCDay()];
+  const dm = `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+  const rel = iso === today ? 'Hoje' : iso === addDaysISO(today, 1) ? 'Amanhã' : iso === addDaysISO(today, -1) ? 'Ontem' : '';
+  return rel ? `${rel} · ${w} ${dm}` : `${w} ${dm}`;
+}
+
+/** ‹ Rótulo › — anda um dia (kind 'date') ou um mês (kind 'month') com as setinhas; clicar no rótulo abre o
+ *  calendário do próprio aparelho para pular direto. min/max limitam (ISO). */
+export function Stepper({ kind = 'date', value, onChange, min = null, max = null, label }) {
+  const ref = useRef(null);
+  const step = (n) => {
+    const v = kind === 'date' ? addDaysISO(value, n) : addMonthsYM(value, n);
+    if ((min && v < min) || (max && v > max)) return;
+    onChange(v);
+  };
+  const next = kind === 'date' ? addDaysISO(value, 1) : addMonthsYM(value, 1), prev = kind === 'date' ? addDaysISO(value, -1) : addMonthsYM(value, -1);
+  const open = () => { const el = ref.current; if (!el) return; try { el.showPicker(); } catch { el.focus(); el.click(); } };
+  return html`<span class="stepper">
+    <button type="button" class="stepper-arrow" disabled=${min && prev < min} onClick=${() => step(-1)} aria-label=${kind === 'date' ? 'Dia anterior' : 'Mês anterior'} title=${kind === 'date' ? 'Dia anterior' : 'Mês anterior'}>‹</button>
+    <button type="button" class="stepper-label" onClick=${open} title="Escolher no calendário">${label || (kind === 'date' ? dayLabel(value) : monthFull(value))}</button>
+    <button type="button" class="stepper-arrow" disabled=${max && next > max} onClick=${() => step(1)} aria-label=${kind === 'date' ? 'Dia seguinte' : 'Mês seguinte'} title=${kind === 'date' ? 'Dia seguinte' : 'Mês seguinte'}>›</button>
+    <input ref=${ref} class="stepper-input" type=${kind} value=${value} min=${min || undefined} max=${max || undefined} tabindex="-1" aria-hidden="true"
+      onChange=${(e) => e.target.value && onChange(e.target.value)} />
   </span>`;
+}
+
+/** Abas só de texto (sem caixa): "Mês · Intervalo · Desde o início". */
+export function TextTabs({ options, value, onChange }) {
+  return html`<span class="text-tabs">${options.map(([k, l]) => html`<button type="button" class=${value === k ? 'on' : ''} onClick=${() => onChange(k)}>${l}</button>`)}</span>`;
 }
 
 export function usePeriod(firstISO, today, activeMonths = null) {
   const curYM = today.slice(0, 7);
   const startYM = (firstISO || today).slice(0, 7) < curYM ? (firstISO || today).slice(0, 7) : curYM;
-  const months = (activeMonths && activeMonths.length ? [...new Set(activeMonths)].sort() : monthsBetween(startYM, curYM)).reverse();
+  const months = (activeMonths && activeMonths.length ? [...new Set(activeMonths)].sort() : [curYM]).reverse();
   const [mode, setMode] = useState('mes');
   const [ym, setYm] = useState(null);
   const [span, setSpan] = useState(null); // intervalo escolhido: { from, to } (dias)
-  const chosen = ym && months.includes(ym) ? ym : months[0] || curYM;
+  const chosen = ym || months[0] || curYM; // abre no mês mais recente com envios
   const minus = (n) => { const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
   const sp = span || { from: minus(30), to: today };
   const range = mode === 'all' ? { from: null, to: null }
     : mode === 'int' ? { from: sp.from || null, to: sp.to || null }
-    : mode === 'mes' ? { from: `${chosen}-01`, to: lastDay(chosen) }
-    : { from: minus(Number(mode)), to: null };
+    : { from: `${chosen}-01`, to: lastDay(chosen) };
   const el = html`
     <div class="period-pick">
-      <div class="seg">${[['mes', 'Por mês'], ['int', 'Intervalo'], ['all', 'Desde o início']].map(([k, l]) => html`
-        <button class=${mode === k ? 'on' : ''} onClick=${() => setMode(k)}>${l}</button>`)}</div>
-      ${mode === 'mes' && html`
-        <span class="period-months">
-          <${MonthArrows} months=${months} value=${chosen} onChange=${setYm} />
-        </span>`}
+      <${TextTabs} options=${[['mes', 'Mês'], ['int', 'Intervalo'], ['all', 'Desde o início']]} value=${mode} onChange=${setMode} />
+      ${mode === 'mes' && html`<${Stepper} kind="month" value=${chosen} onChange=${setYm} min=${startYM} max=${curYM} />`}
       ${mode === 'int' && html`
-        <span class="period-months">
+        <span class="period-range">
           de <input type="date" value=${sp.from} max=${sp.to || today} onChange=${(e) => setSpan({ ...sp, from: e.target.value })} aria-label="De" />
           até <input type="date" value=${sp.to} min=${sp.from} max=${today} onChange=${(e) => setSpan({ ...sp, to: e.target.value })} aria-label="Até" />
         </span>`}

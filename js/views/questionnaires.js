@@ -9,7 +9,7 @@ import {
   planSends, consultSoonIds, newToken, formLink, channelColumn, sendStatus, fillMessage, whatsappUrl, whatsappNumber, dateOf, responseStats, durationLabel, durationText,
   DEFAULT_FREQUENCY, DEFAULT_START_DATE, DEFAULT_MESSAGE, QUESTION_TYPES, secondTryIds,
 } from '../lib/questionnaires.js';
-import { Modal, Field, ErrorBox, Loading, AutoText, usePaged, CopyName, usePeriod, monthFull, MonthArrows } from './common.js';
+import { Modal, Field, ErrorBox, Loading, AutoText, usePaged, CopyName, usePeriod, monthFull, Stepper, TextTabs } from './common.js';
 import { deliverNutrium } from '../lib/nutriumext.js';
 
 export async function loadQuestionnaireData() {
@@ -434,7 +434,6 @@ export function SentList({ data }) {
     return sendPlan(data, day).due.map((d) => ({ ...d, already: todayIds.has(d.patient.id) }));
   }, [future, day, data]);
   const goDay = (d) => { setWhen('dia'); setDay(d < addDays(today, AHEAD) ? d : addDays(today, AHEAD)); };
-  const dayLabel = day === today ? 'Hoje' : day === addDays(today, -1) ? 'Ontem' : day === addDays(today, 1) ? 'Amanhã' : WEEKDAY[new Date(day + 'T12:00:00Z').getUTCDay()];
   const sends = data.sends.map((x) => (patch[x.id] ? { ...x, ...patch[x.id] } : x));
   const words = norm(q).split(' ').filter(Boolean);
   const byName = (x) => { const hay = norm(pById.get(x.patient_id)?.name || ''); return words.every((w) => hay.includes(w)); };
@@ -477,15 +476,10 @@ export function SentList({ data }) {
       <div class="card-title-row">
         <h2 class="card-title">📋 Questionários enviados <span class="muted small">(${forecast ? forecast.length + " previstos" : rows.length})</span></h2>
         <div class="period-pick">
-          <span class=${'nav-arrows day-nav' + (when === 'dia' ? ' on' : '')}>
-            <button type="button" class="arrow-btn" onClick=${() => goDay(addDays(when === 'dia' ? day : today, -1))} aria-label="Dia anterior" title="Dia anterior">‹</button>
-            <span class="day-nav-label" onClick=${() => setWhen('dia')}><strong>${when === 'dia' ? dayLabel : 'Dia'}</strong>
-              <input type="date" value=${day} max=${addDays(today, AHEAD)} onChange=${(e) => e.target.value && goDay(e.target.value)} aria-label="Dia" /></span>
-            <button type="button" class="arrow-btn" disabled=${when === 'dia' && day >= addDays(today, AHEAD)} onClick=${() => goDay(addDays(when === 'dia' ? day : today, 1))} aria-label="Dia seguinte" title="Dia seguinte">›</button>
-            ${(when !== 'dia' || day !== today) && html`<button type="button" class="btn btn-sm btn-ghost" onClick=${() => goDay(today)}>Hoje</button>`}
-          </span>
-          <div class="seg">${WHEN_FILTERS.map(([k, l]) => html`<button class=${when === k ? 'on' : ''} onClick=${() => setWhen(k)}>${l}</button>`)}</div>
-          ${when === 'mes' && html`<span class="period-months"><${MonthArrows} months=${sendMonths} value=${ym} onChange=${setYm} /></span>`}
+          <${TextTabs} options=${[['dia', 'Dia'], ['mes', 'Mês'], ['all', 'Tudo']]} value=${when} onChange=${setWhen} />
+          ${when === 'dia' && html`<${Stepper} kind="date" value=${day} onChange=${goDay} max=${addDays(today, AHEAD)} />
+            ${day !== today && html`<button type="button" class="link-btn small" onClick=${() => goDay(today)}>voltar para hoje</button>`}`}
+          ${when === 'mes' && html`<${Stepper} kind="month" value=${ym} onChange=${setYm} min=${sendMonths[sendMonths.length - 1]} max=${today.slice(0, 7)} />`}
         </div>
       </div>
       <div class="sent-search">
