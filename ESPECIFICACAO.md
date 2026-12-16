@@ -1105,3 +1105,9 @@ no `extensao-nutrium/README.md`):
   Amanhã / dia da semana; botão "Hoje" para voltar), e ao lado ficam **Mês** (com ‹ ›) e **Tudo**. Dias à frente (até
   14) mostram a **previsão** de quem vai receber naquele dia, pelas mesmas regras da lista "a enviar" (`sendPlan` com
   a data), marcando "2ª tentativa" e quem "já está na lista de hoje".
+- **Confirmou sem lembrete** (16/12/2026): em Lembretes de consulta, quem ainda não recebeu lembrete tem
+  "💬 já confirmou (sem lembrete)" (lista de envio e Consultas de hoje) — para quem remarcou/confirmou conversando com
+  ela. Grava um registro em `appointment_reminders` **sem link** (`token` vazio), já `response = 'confirmado'`,
+  `response_via = 'mensagem'`; aparece com a etiqueta "sem lembrete" (sem os botões de reenviar) e "desfazer" apaga o
+  registro. **Estatísticas:** conta como consulta com lembrete confirmada. Se o horário mudar depois, o registro só
+  acompanha o horário novo e continua confirmado.

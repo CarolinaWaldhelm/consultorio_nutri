@@ -17,6 +17,10 @@ function ManualConfirm({ row, onChange }) {
   const byMsg = row.response === 'confirmado' && row.response_via === 'mensagem';
   async function save(on) {
     setBusy(true);
+    if (!on && !row.token) { // confirmação sem lembrete: desfazer apaga o registro (volta para a lista de envio)
+      try { await run(supabase.from('appointment_reminders').delete().eq('id', row.id)); } catch (err) { alert(err.message || String(err)); }
+      setBusy(false); onChange(); return;
+    }
     const v = on ? { response: 'confirmado', response_via: 'mensagem', responded_at: new Date().toISOString() } : { response: null, response_via: null, responded_at: null };
     try { await run(supabase.from('appointment_reminders').update(v).eq('id', row.id)); }
     catch (err) {
@@ -27,9 +31,23 @@ function ManualConfirm({ row, onChange }) {
     setBusy(false);
     onChange();
   }
-  if (byMsg) return html`<div class="small manual-confirm">💬 por mensagem <button class="link-btn" disabled=${busy} onClick=${() => save(false)}>desfazer</button></div>`;
+  if (byMsg) return html`<div class="small manual-confirm">💬 ${row.token ? 'por mensagem' : 'sem lembrete (combinado com você)'} <button class="link-btn" disabled=${busy} onClick=${() => save(false)}>desfazer</button></div>`;
   if (row.response) return null;
   return html`<div><button class="link-btn manual-confirm-btn" disabled=${busy} title="A pessoa confirmou respondendo a mensagem (sem clicar no link)" onClick=${() => save(true)}>💬 confirmou por msg</button></div>`;
+}
+
+/** Confirmou sem ter recebido o lembrete (ex.: remarcou conversando com você na véspera): grava um registro sem link
+ *  (token vazio), já como confirmado "por mensagem". Conta como lembrete confirmado nas estatísticas. */
+async function confirmDirect(ev) {
+  const row = { patient_id: ev.patient.id, event_key: ev.key, event_date: ev.start, event_time: ev.time || null, token: null,
+    response: 'confirmado', responded_at: new Date().toISOString() };
+  try { await run(supabase.from('appointment_reminders').insert({ ...row, response_via: 'mensagem' })); }
+  catch (err) { if (/response_via/.test(err?.message || '')) await run(supabase.from('appointment_reminders').insert(row)); else alert(err.message || String(err)); }
+}
+function DirectConfirmBtn({ ev, onDone }) {
+  const [busy, setBusy] = useState(false);
+  return html`<button class="link-btn manual-confirm-btn" disabled=${busy} title="A pessoa já confirmou com você (ex.: remarcou por mensagem) e não precisa do lembrete"
+    onClick=${async () => { setBusy(true); await confirmDirect(ev); setBusy(false); onDone(); }}>💬 já confirmou (sem lembrete)</button>`;
 }
 
 // Dia (em São Paulo) de um horário salvo.
@@ -79,7 +97,8 @@ export function ApptRemindersTab({ data, reload }) {
       for (const ev of list) {
         const r = byKey.get(`${ev.uid || ev.key}|${ev.start}`);
         if (!r || (r.event_time || null) === (ev.time || null)) continue;
-        const fix = { event_time: ev.time || null, response: null, response_note: null, response_prefs: null, responded_at: null };
+        // Confirmado sem lembrete (combinado com você): só acompanha o horário, continua confirmado.
+        const fix = r.token ? { event_time: ev.time || null, response: null, response_note: null, response_prefs: null, responded_at: null } : { event_time: ev.time || null };
         try { await run(supabase.from('appointment_reminders').update(fix).eq('id', r.id)); Object.assign(r, fix); } catch (_) { /* tenta na próxima vez */ }
       }
       setDay({ source, list, sent });
@@ -156,7 +175,7 @@ export function ApptRemindersTab({ data, reload }) {
   }
   const queueSkip = queueNext;
   async function undo(row) {
-    if (!confirm('Desmarcar este lembrete como enviado? Ele volta para a lista de envio.')) return;
+    if (!confirm(row.token ? 'Desmarcar este lembrete como enviado? Ele volta para a lista de envio.' : 'Desfazer a confirmação sem lembrete? A consulta volta para a lista de envio.')) return;
     await run(supabase.from('appointment_reminders').delete().eq('id', row.id));
     load();
   }
@@ -227,7 +246,7 @@ export function ApptRemindersTab({ data, reload }) {
                 <td><strong>${ev.time || '—'}</strong></td>
                 <td><a href=${'#/paciente/' + ev.patient.id}>${ev.patient.name}</a><${CopyName} name=${ev.patient.name} patient=${ev.patient} />${ev.meet ? html` <span class="badge" title=${ev.meet}>🎥 link</span>` : ''}</td>
                 <td class="muted small">${ev.patient.phone || html`<span class="badge badge-warn" title="Sem telefone: dá para mandar pela Nutrium; salve o telefone na lista abaixo">sem telefone</span>`}</td>
-                <td class="muted small">—</td>
+                <td class="muted small"><${DirectConfirmBtn} ev=${ev} onDone=${load} /></td>
                 <td class="row-actions"><button class="btn btn-sm" title="Copia a mensagem para colar no chat da Nutrium e já marca como enviado" onClick=${() => sendOne(ev, 'copy')}>📋 Copiar</button></td>
               </tr>`)}
             ${groups.sent.map((ev) => html`
@@ -242,11 +261,11 @@ export function ApptRemindersTab({ data, reload }) {
                   ${ev.sentRow.response_note ? html`<${PatientNote} text=${ev.sentRow.response_note} />` : ''}
                   <${ManualConfirm} row=${ev.sentRow} onChange=${load} />
                 </td>
-                <td class="row-actions"><span class="badge badge-green">✓ Enviado</span>
+                <td class="row-actions">${!ev.sentRow.token ? html`<span class="badge">sem lembrete</span>` : html`<span class="badge badge-green">✓ Enviado</span>`}
                   ${ev.sentRow.nutrium_at ? html`<span class="chan" title="Mandado pela Nutrium">✉️ ${fmtDate(spDay(ev.sentRow.nutrium_at)).slice(0, 5)}</span>` : ''}
                   ${ev.sentRow.whatsapp_at ? html`<span class="chan" title="Mandado pelo WhatsApp">📲 ${fmtDate(spDay(ev.sentRow.whatsapp_at)).slice(0, 5)}</span>` : ''}
-                  <button class="btn btn-sm btn-ghost" title="Copia de novo a mensagem com o mesmo link de confirmação, para colar na Nutrium" onClick=${() => sendAgain(ev, 'copy')}>${copiedKey === ev.key ? '✓ Copiada' : '📋 Copiar de novo'}</button>
-                  <button class="btn btn-sm btn-ghost" disabled=${!whatsappNumber(ev.patient.phone)} title="Abre o WhatsApp com a mesma mensagem e o mesmo link de confirmação" onClick=${() => sendAgain(ev, 'whatsapp')}>📲 WhatsApp</button>
+                  ${ev.sentRow.token && html`<button class="btn btn-sm btn-ghost" title="Copia de novo a mensagem com o mesmo link de confirmação, para colar na Nutrium" onClick=${() => sendAgain(ev, 'copy')}>${copiedKey === ev.key ? '✓ Copiada' : '📋 Copiar de novo'}</button>
+                  <button class="btn btn-sm btn-ghost" disabled=${!whatsappNumber(ev.patient.phone)} title="Abre o WhatsApp com a mesma mensagem e o mesmo link de confirmação" onClick=${() => sendAgain(ev, 'whatsapp')}>📲 WhatsApp</button>`}
                   <button class="btn btn-sm btn-ghost" onClick=${() => undo(ev.sentRow)}>Desfazer</button></td>
               </tr>`)}
           </tbody>
@@ -378,7 +397,7 @@ function TodayCard({ data }) {
                     : past ? html` <span class="muted small">(já passou)</span>` : ''}</td>
                   <td class="name-cell">${ev.patient ? html`<a href=${'#/paciente/' + ev.patient.id}>${ev.patient.name}</a><${CopyName} name=${ev.patient.name} patient=${ev.patient} />` : html`${ev.patientName} <span class="badge badge-warn">não vinculado</span>`}</td>
                   <td class=${'resp resp-' + (r?.response || 'none')}>
-                    ${r ? RESPONSE_LABEL[r.response || null] : html`<span class="muted">sem lembrete enviado</span>`}
+                    ${r ? RESPONSE_LABEL[r.response || null] : html`<span class="muted">sem lembrete enviado</span>${ev.patient && !ev.cancelled ? html`<div><${DirectConfirmBtn} ev=${ev} onDone=${loadNow} /></div>` : ''}`}
                     ${r?.response === 'remarcar' && r.response_prefs && html`<div class="resp-prefs">🗓️ ${prefsText(r.response_prefs)}</div>`}
                     ${r?.response_note ? html`<${PatientNote} text=${r.response_note} />` : ''}
                     ${r && !ev.cancelled && html`<${ManualConfirm} row=${r} onChange=${loadNow} />`}
