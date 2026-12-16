@@ -9,7 +9,7 @@ import {
   planSends, consultSoonIds, newToken, formLink, channelColumn, sendStatus, fillMessage, whatsappUrl, whatsappNumber, dateOf, responseStats, durationLabel, durationText,
   DEFAULT_FREQUENCY, DEFAULT_START_DATE, DEFAULT_MESSAGE, QUESTION_TYPES, secondTryIds,
 } from '../lib/questionnaires.js';
-import { Modal, Field, ErrorBox, Loading, AutoText, usePaged, CopyName, usePeriod, monthFull, Stepper, TextTabs } from './common.js';
+import { Modal, Field, ErrorBox, Loading, AutoText, usePaged, CopyName, usePeriod, monthFull, Stepper, TextTabs, CountUp } from './common.js';
 import { deliverNutrium } from '../lib/nutriumext.js';
 
 export async function loadQuestionnaireData() {
@@ -331,31 +331,34 @@ function PhoneRequest({ items, onSaved, onStop, onCopy, sent = {} }) {
 // Cores validadas (dataviz): verde = respondidos, âmbar = pendentes, terracota = sem resposta.
 const Q_PIE = ['#1a7f4e', '#d99a2b', '#b4532a'];
 /** Rosca da taxa de resposta, com a % de respondidos no meio. */
-function AnswerDonut({ counts, center }) {
-  const canvas = useRef(null);
+function AnswerDonut({ counts, pct }) {
+  const canvas = useRef(null), chart = useRef(null);
+  // O gráfico fica montado: ao trocar de mês, as fatias deslizam até os valores novos.
   useEffect(() => {
-    let chart = null, alive = true;
+    let alive = true;
     loadChart().then((Chart) => {
       if (!alive || !canvas.current) return;
+      if (chart.current) { chart.current.data.datasets[0].data = [...counts]; chart.current.update(); return; }
       const names = ['Respondidos', 'Pendentes', 'Sem resposta'];
-      const total = counts.reduce((a, b) => a + b, 0);
-      chart = new Chart(canvas.current, {
+      chart.current = new Chart(canvas.current, {
         type: 'doughnut',
-        data: { labels: names, datasets: [{ data: counts, backgroundColor: Q_PIE, borderColor: '#fff', borderWidth: 2 }] },
+        data: { labels: names, datasets: [{ data: [...counts], backgroundColor: Q_PIE, borderColor: '#fff', borderWidth: 3, borderRadius: 6, hoverOffset: 6 }] },
         options: {
-          responsive: true, maintainAspectRatio: false, animation: false, cutout: '62%',
+          responsive: true, maintainAspectRatio: false, cutout: '66%', layout: { padding: 6 },
+          animation: { duration: 850, easing: 'easeOutCubic', animateRotate: true, animateScale: false },
           plugins: {
             legend: { display: false },
-            tooltip: { backgroundColor: '#1f2a24', displayColors: false, callbacks: { title: () => '', label: (it) => `${names[it.dataIndex]}: ${it.raw} (${total ? Math.round((it.raw / total) * 100) : 0}%)` } },
+            tooltip: { backgroundColor: '#1f2a24', displayColors: false, callbacks: { title: () => '', label: (it) => { const t = it.dataset.data.reduce((a, b) => a + b, 0); return `${names[it.dataIndex]}: ${it.raw} (${t ? Math.round((it.raw / t) * 100) : 0}%)`; } } },
           },
         },
       });
     });
-    return () => { alive = false; chart?.destroy(); };
+    return () => { alive = false; };
   }, [counts.join(',')]);
+  useEffect(() => () => { chart.current?.destroy(); chart.current = null; }, []);
   return html`<div class="pie-box donut-box">
-    <canvas ref=${canvas} role="img" aria-label=${`Taxa de resposta: ${center} respondidos`}></canvas>
-    <div class="donut-center"><strong>${center}</strong><span>respondidos</span></div>
+    <canvas ref=${canvas} role="img" aria-label=${`Taxa de resposta: ${pct}% respondidos`}></canvas>
+    <div class="donut-center"><strong><${CountUp} value=${pct} suffix="%" /></strong><span>respondidos</span></div>
   </div>`;
 }
 
@@ -380,14 +383,14 @@ export function StatsCard({ data }) {
       ${st.total === 0 && html`<p class="muted">Nenhum envio neste período.</p>`}
       ${st.total > 0 && html`
         <div class="pie-row">
-          <${AnswerDonut} counts=${[st.answered, st.open, noAnswer]} center=${pA + '%'} />
+          <${AnswerDonut} counts=${[st.answered, st.open, noAnswer]} pct=${pA} />
           <div class="pie-legend">
             <ul>
-              <li title="De todos os questionários enviados no período, quantos foram respondidos."><i style=${'background:' + Q_PIE[0]}></i><span>Respondidos</span><strong>${st.answered}</strong><span class="muted small">${pA}%</span></li>
-              <li title="Enviados há menos de 7 dias e ainda sem resposta: ainda podem responder."><i style=${'background:' + Q_PIE[1]}></i><span>Pendentes <span class="muted small">(menos de 7 dias)</span></span><strong>${st.open}</strong><span class="muted small">${pP}%</span></li>
-              <li title="Passaram 7 dias (ou o link venceu) sem resposta."><i style=${'background:' + Q_PIE[2]}></i><span>Sem resposta <span class="muted small">(7 dias ou mais)</span></span><strong>${noAnswer}</strong><span class="muted small">${pS}%</span></li>
+              <li title="De todos os questionários enviados no período, quantos foram respondidos."><i style=${'background:' + Q_PIE[0]}></i><span>Respondidos</span><strong><${CountUp} value=${st.answered} /></strong><span class="muted small"><${CountUp} value=${pA} suffix="%" /></span></li>
+              <li title="Enviados há menos de 7 dias e ainda sem resposta: ainda podem responder."><i style=${'background:' + Q_PIE[1]}></i><span>Pendentes <span class="muted small">(menos de 7 dias)</span></span><strong><${CountUp} value=${st.open} /></strong><span class="muted small"><${CountUp} value=${pP} suffix="%" /></span></li>
+              <li title="Passaram 7 dias (ou o link venceu) sem resposta."><i style=${'background:' + Q_PIE[2]}></i><span>Sem resposta <span class="muted small">(7 dias ou mais)</span></span><strong><${CountUp} value=${noAnswer} /></strong><span class="muted small"><${CountUp} value=${pS} suffix="%" /></span></li>
             </ul>
-            <p class="muted small" style="margin:0 0 10px">${st.total} questionário(s) enviado(s) no período.</p>
+            <p class="muted small" style="margin:0 0 10px"><${CountUp} value=${st.total} /> questionário(s) enviado(s) no período.</p>
             <div class="stat" style="max-width:260px" title="Do momento em que o paciente abre o link até enviar as respostas (valor típico: metade preenche mais rápido, metade mais devagar).">
               <div class="stat-label">Tempo para preencher</div><div class="stat-value small-value">${st.fillCount ? durationText(st.fillMedianHours) : '–'}</div>
               <div class="stat-sub">${st.fillCount ? `de abrir o link a enviar · ${st.fillCount} resposta(s)` : 'conta a partir das próximas respostas'}</div></div>

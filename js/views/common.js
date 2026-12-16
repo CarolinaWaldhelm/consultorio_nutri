@@ -403,3 +403,35 @@ export function usePeriod(firstISO, today, activeMonths = null) {
   const el = html`<${MonthPick} value=${chosen} onChange=${setYm} min=${startYM} max=${curYM} />`;
   return [range, el, chosen];
 }
+
+// ---------------------------------------------------------------- números que "correm"
+
+const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Valor que desliza do número anterior até o novo (começa do zero na primeira vez). */
+export function useTween(target, ms = 850) {
+  const [v, setV] = useState(0);
+  const cur = useRef(0);
+  useEffect(() => {
+    if (target == null || Number.isNaN(target)) return;
+    if (reduceMotion()) { cur.current = target; setV(target); return; }
+    const start = cur.current, t0 = performance.now();
+    let raf;
+    const tick = (t) => {
+      const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+      cur.current = start + (target - start) * e;
+      setV(cur.current);
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target]);
+  return v;
+}
+
+/** Número inteiro que conta até o valor (ex.: 0 → 12). value null mostra o fallback. */
+export function CountUp({ value, suffix = '', fallback = '–' }) {
+  const v = useTween(value);
+  if (value == null) return fallback;
+  return html`<span class="count-up">${Math.round(v)}${suffix}</span>`;
+}

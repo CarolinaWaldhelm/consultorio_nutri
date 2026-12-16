@@ -1120,3 +1120,4 @@ no `extensao-nutrium/README.md`):
 - Seletor de dia (questionários enviados e enviar lembretes): o atalho "voltar para hoje" / "voltar para amanhã" aparece logo embaixo do dia escolhido, só quando outro dia está selecionado.
 - Estatística dos lembretes de consulta: ao lado de "‹ mês ›" fica só o ícone 📅 (abre o calendário para escolher um mês mais distante), sem a caixa repetindo o mês.
 - Taxa de resposta dos questionários: só por mês ("‹ mês › 📅", igual aos lembretes de consulta). As opções "Intervalo" e "Desde o início" foram retiradas a pedido dela.
+- Gráficos de "Confirmação e comparecimento" e "Taxa de resposta": ao trocar de mês, as fatias deslizam até os valores novos e os números contam até o valor (sem a tela sumir). Visual com pontas arredondadas e o total no meio. Quem pede "menos movimento" no aparelho vê os valores direto.

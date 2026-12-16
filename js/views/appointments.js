@@ -7,7 +7,7 @@ import { loadAgenda, consultationEvents, matchEvent, hasEnded } from '../lib/age
 import { fillApptMessage, DEFAULT_APPT_MESSAGE, DEFAULT_RETURN_MESSAGE, fillReturnMessage, DEFAULT_RECENT_RETURN_MESSAGE, RECENT_RETURN_DAYS, DEFAULT_REBOOK_MESSAGE, fillRebookMessage, DEFAULT_NOSHOW_MESSAGE, fillNoShowMessage, WAIT_FIRST_MIN, WAIT_RETURN_MIN } from '../lib/questionnaires.js';
 import { attendanceOf, reminderOutcomes } from '../lib/appointments.js';
 import { syncSnapshot, cancelledEvents } from '../lib/snapshot.js';
-import { ErrorBox, Loading, AutoText, MonthPick } from './common.js';
+import { ErrorBox, Loading, AutoText, MonthPick, CountUp } from './common.js';
 import { ApptRemindersTab } from './apptreminders.js';
 
 async function loadBase() {
@@ -89,27 +89,29 @@ const lastDay = (ym) => { const [y, m] = ym.split('-').map(Number); return new D
 const PIE = { cc: '#1a7f4e', cm: '#4fb380', sc: '#a8660a', sm: '#d99a2b' };
 
 /** Pizza em dois anéis: dentro, confirmaram × não confirmaram; fora, quem veio e quem não veio em cada grupo. */
-function ConfirmPie({ st }) {
-  const canvas = useRef(null);
+export function ConfirmPie({ st, total }) {
+  const canvas = useRef(null), chart = useRef(null);
+  const c = st.confirmed, s = st.silent;
+  const outer = [c.came, c.missed, s.came, s.missed], inner = [c.came + c.missed, s.came + s.missed];
+  // O gráfico fica montado: ao trocar de mês, as fatias deslizam até os valores novos.
   useEffect(() => {
-    let chart = null, alive = true;
+    let alive = true;
     loadChart().then((Chart) => {
       if (!alive || !canvas.current) return;
-      const c = st.confirmed, s = st.silent;
-      const outer = [c.came, c.missed, s.came, s.missed];
+      if (chart.current) { chart.current.data.datasets[0].data = outer; chart.current.data.datasets[1].data = inner; chart.current.update(); return; }
       const names = ['Confirmou e veio', 'Confirmou e não veio', 'Não confirmou e veio', 'Não confirmou e não veio'];
-      const total = outer.reduce((a, b) => a + b, 0);
-      chart = new Chart(canvas.current, {
+      chart.current = new Chart(canvas.current, {
         type: 'doughnut',
         data: {
           labels: names,
           datasets: [
-            { data: outer, backgroundColor: [PIE.cc, PIE.cm, PIE.sc, PIE.sm], borderColor: '#fff', borderWidth: 2, weight: 1.3 },
-            { data: [c.came + c.missed, s.came + s.missed], backgroundColor: [PIE.cc, PIE.sc], borderColor: '#fff', borderWidth: 2, weight: 1 },
+            { data: outer, backgroundColor: [PIE.cc, PIE.cm, PIE.sc, PIE.sm], borderColor: '#fff', borderWidth: 3, borderRadius: 5, hoverOffset: 6, weight: 1.3 },
+            { data: inner, backgroundColor: [PIE.cc, PIE.sc], borderColor: '#fff', borderWidth: 3, borderRadius: 5, hoverOffset: 4, weight: 1 },
           ],
         },
         options: {
-          responsive: true, maintainAspectRatio: false, animation: false, cutout: '28%',
+          responsive: true, maintainAspectRatio: false, cutout: '44%', layout: { padding: 6 },
+          animation: { duration: 850, easing: 'easeOutCubic', animateRotate: true, animateScale: false },
           plugins: {
             legend: { display: false },
             tooltip: {
@@ -117,8 +119,9 @@ function ConfirmPie({ st }) {
               callbacks: {
                 title: () => '',
                 label: (it) => {
+                  const t = it.chart.data.datasets[0].data.reduce((a, b) => a + b, 0);
                   const lbl = it.datasetIndex === 0 ? names[it.dataIndex] : ['Confirmaram', 'Não confirmaram'][it.dataIndex];
-                  return `${lbl}: ${it.raw} (${total ? Math.round((it.raw / total) * 100) : 0}%)`;
+                  return `${lbl}: ${it.raw} (${t ? Math.round((it.raw / t) * 100) : 0}%)`;
                 },
               },
             },
@@ -126,9 +129,13 @@ function ConfirmPie({ st }) {
         },
       });
     });
-    return () => { alive = false; chart?.destroy(); };
-  }, [st]);
-  return html`<div class="pie-box"><canvas ref=${canvas} role="img" aria-label="Pizza: confirmaram e não confirmaram, e quem veio em cada grupo"></canvas></div>`;
+    return () => { alive = false; };
+  }, [outer.join(',')]);
+  useEffect(() => () => { chart.current?.destroy(); chart.current = null; }, []);
+  return html`<div class="pie-box">
+    <canvas ref=${canvas} role="img" aria-label="Pizza: confirmaram e não confirmaram, e quem veio em cada grupo"></canvas>
+    <div class="donut-center donut-center-sm"><strong><${CountUp} value=${total} /></strong><span>consultas</span></div>
+  </div>`;
 }
 
 function StatsTab({ data }) {
@@ -143,44 +150,50 @@ function StatsTab({ data }) {
   const [ym, setYm] = useState(thisMonth);
   const firstYm = (first || today).slice(0, 7);
   const [past, setPast] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const want = useRef(null);
   // Só as consultas que receberam lembrete, a partir do primeiro lembrete enviado.
   useEffect(() => {
     if (first === undefined) return;
-    setPast(null);
-    if (!first) { setPast({ items: [] }); return; }
+    // Troca de mês sem apagar a tela: os números antigos ficam (meio apagados) até chegarem os novos.
+    want.current = ym;
+    const done = (v) => { if (want.current !== ym) return; setPast(v); setBusy(false); };
+    if (!first) { done({ items: [] }); return; }
     const from = [`${ym}-01`, first].sort().pop();
     const to = [lastDay(ym), today].sort()[0];
-    if (from > to) { setPast({ items: [] }); return; }
-    loadPast(from, data.patients, to).then(setPast).catch(() => setPast({ items: [] }));
+    if (from > to) { done({ items: [] }); return; }
+    setBusy(true);
+    loadPast(from, data.patients, to).then(done).catch(() => done({ items: [] }));
   }, [first, ym]);
   const items = useMemo(() => (past ? past.items.filter((i) => i.patient && i.reminder) : []), [past]);
   const st = useMemo(() => reminderOutcomes(items), [items]);
-  const p = (v) => (v == null ? '–' : `${v}%`);
+  const p = (v) => html`<${CountUp} value=${v} suffix="%" />`;
   const Row = (label, n, rate, note, tone) => html`
-    <tr><td>${label}</td><td class=${'num strong ' + (tone ? 'tone-' + tone : '')}>${n}</td><td class="num">${p(rate)}</td><td class="muted small hide-sm">${note}</td></tr>`;
+    <tr><td>${label}</td><td class=${'num strong ' + (tone ? 'tone-' + tone : '')}>${N(n)}</td><td class="num">${p(rate)}</td><td class="muted small hide-sm">${note}</td></tr>`;
   const known = st.confirmed.came + st.confirmed.missed + st.silent.came + st.silent.missed;
-  const pc = (n) => (known ? `${Math.round((n / known) * 100)}%` : '–');
-  const Leg = (color, label, n, ofGroup) => html`<li><i style=${'background:' + color}></i><span>${label}</span><strong>${n}</strong><span class="muted small">${ofGroup}</span></li>`;
+  const pc = (n) => html`<${CountUp} value=${known ? Math.round((n / known) * 100) : null} suffix="%" />`;
+  const N = (n) => html`<${CountUp} value=${n} />`;
+  const Leg = (color, label, n, ofGroup) => html`<li><i style=${'background:' + color}></i><span>${label}</span><strong>${N(n)}</strong><span class="muted small">${ofGroup}</span></li>`;
 
   return html`
-    <section class="card">
+    <section class=${'card' + (busy ? ' is-loading' : '')}>
       <div class="card-title-row">
         <h2 class="card-title">📊 Confirmação e comparecimento</h2>
         <${MonthPick} value=${ym} onChange=${setYm} min=${firstYm} max=${thisMonth} />
       </div>
       ${!past ? html`<${Loading} />` : known === 0 ? html`<p class="muted">Nenhuma consulta com lembrete e comparecimento marcado em ${monthLabel(ym).toLowerCase()}.</p>` : html`
         <div class="pie-row">
-          <${ConfirmPie} st=${st} />
+          <${ConfirmPie} st=${st} total=${known} />
           <div class="pie-legend">
-            <div class="pie-group"><strong>✅ Confirmaram</strong> <span class="muted small">${st.confirmed.came + st.confirmed.missed} · ${pc(st.confirmed.came + st.confirmed.missed)}</span></div>
+            <div class="pie-group"><strong>✅ Confirmaram</strong> <span class="muted small">${N(st.confirmed.came + st.confirmed.missed)} · ${pc(st.confirmed.came + st.confirmed.missed)}</span></div>
             <ul>
-              ${Leg(PIE.cc, 'Confirmaram e vieram', st.confirmed.came, p(st.confirmed.cameRate) + ' do grupo')}
-              ${Leg(PIE.cm, 'Confirmaram e não vieram', st.confirmed.missed, p(st.confirmed.missedRate) + ' do grupo')}
+              ${Leg(PIE.cc, 'Confirmaram e vieram', st.confirmed.came, html`${p(st.confirmed.cameRate)} do grupo`)}
+              ${Leg(PIE.cm, 'Confirmaram e não vieram', st.confirmed.missed, html`${p(st.confirmed.missedRate)} do grupo`)}
             </ul>
-            <div class="pie-group"><strong>⏳ Não confirmaram</strong> <span class="muted small">${st.silent.came + st.silent.missed} · ${pc(st.silent.came + st.silent.missed)}</span></div>
+            <div class="pie-group"><strong>⏳ Não confirmaram</strong> <span class="muted small">${N(st.silent.came + st.silent.missed)} · ${pc(st.silent.came + st.silent.missed)}</span></div>
             <ul>
-              ${Leg(PIE.sc, 'Não confirmaram e vieram', st.silent.came, p(st.silent.cameRate) + ' do grupo')}
-              ${Leg(PIE.sm, 'Não confirmaram e não vieram', st.silent.missed, p(st.silent.missedRate) + ' do grupo')}
+              ${Leg(PIE.sc, 'Não confirmaram e vieram', st.silent.came, html`${p(st.silent.cameRate)} do grupo`)}
+              ${Leg(PIE.sm, 'Não confirmaram e não vieram', st.silent.missed, html`${p(st.silent.missedRate)} do grupo`)}
             </ul>
             <p class="muted small" style="margin:6px 0 0">${known} consulta(s) com lembrete em ${monthLabel(ym).toLowerCase()}. “Não veio” inclui quem desmarcou depois de confirmar.${st.pending > 0 ? ` ${st.pending} ainda sem “Veio / Faltou” marcado (fora da conta).` : ''}</p>
           </div>

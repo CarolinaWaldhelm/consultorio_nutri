@@ -842,7 +842,7 @@ a:hover { color: var(--primary-dark); }
 .donut-box { width: 220px; height: 220px; }
 .donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
 .donut-center strong { font-family: Georgia, 'Times New Roman', serif; font-weight: 400; font-size: 2rem; color: var(--primary-dark); line-height: 1; }
-.donut-center span { font-size: .78rem; color: var(--muted); margin-top: 4px; }
+.donut-center > span { font-size: .78rem; color: var(--muted); margin-top: 4px; }
 /* Relatório: ajustar textos só neste PDF */
 .pdf-edits { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
 .pdf-edits .field { margin-top: 8px; }
@@ -908,3 +908,7 @@ a:hover { color: var(--primary-dark); }
 .card.is-loading table, .card.is-loading .queue { opacity: .45; pointer-events: none; transition: opacity .15s; }
 .stepper-wrap { display: inline-flex; flex-direction: column; align-items: center; }
 .stepper-back { font-size: .76rem; padding: 0; margin-top: -2px; color: var(--muted); }
+.count-up { font-variant-numeric: tabular-nums; font-size: inherit; margin: 0; color: inherit; }
+.donut-center-sm strong { font-size: 1.6rem; }
+.donut-center-sm > span { font-size: .72rem; margin-top: 2px; }
+.pie-box canvas { filter: drop-shadow(0 2px 6px rgba(31, 42, 36, .10)); }
