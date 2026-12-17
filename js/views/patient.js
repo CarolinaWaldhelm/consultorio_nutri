@@ -199,7 +199,7 @@ export function PatientPage({ id }) {
         lastExamBefore=${(cur) => consultations.filter((x) => x.id !== cur.id && x.anamnesis?.pedido_exames?.at).map((x) => x.anamnesis.pedido_exames.at).sort().pop() || null}
       />`}
 
-    ${reporting && html`<${ReportModal} data=${data} onClose=${() => setReporting(false)} />`}
+    ${reporting && html`<${ReportModal} data=${data} onClose=${() => setReporting(false)} onEditsSaved=${(v) => setData((d) => ({ ...d, patient: { ...d.patient, report_edits: v } }))} />`}
 
     ${measuring && html`
       <${MeasurementModal}

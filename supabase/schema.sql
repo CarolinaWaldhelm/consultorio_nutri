@@ -41,6 +41,8 @@ alter table public.patients add column if not exists nutrium_id text;
 alter table public.patients add column if not exists particular boolean not null default false;
 -- Perfis (e-mails) da Nutrium que NÃO devem ser usados (paciente com 2 perfis: o errado fica fora das importações)
 alter table public.patients add column if not exists nutrium_ignored text[] not null default '{}';
+-- Ajustes de texto do último PDF ("Ajustar textos só neste PDF"), guardados junto com o texto original de cada um.
+alter table public.patients add column if not exists report_edits jsonb;
 
 -- ---------- Consultas registradas no software (com anamnese) ----------
 create table if not exists public.consultations (

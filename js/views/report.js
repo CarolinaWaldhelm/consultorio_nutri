@@ -1,6 +1,6 @@
 // Relatório de evolução para o paciente: monta uma página com os gráficos e abre a janela de impressão
 // ("Salvar como PDF"). A página é desenhada fora da tela para os gráficos terem tamanho certo.
-import { html, render, useState, useEffect, useLayoutEffect, useRef } from '../lib/preact.js';
+import { html, render, useState, useEffect, useLayoutEffect, useRef, useMemo } from '../lib/preact.js';
 import { supabase, run } from '../lib/db.js';
 import { fmtDate, todayISO, latestOf, classifyBMI, ageFrom } from '../lib/util.js';
 import { METRICS } from '../lib/metrics.js';
@@ -452,10 +452,10 @@ function PdfTextEdits({ data, parts, edits, setEdits }) {
   }
   return html`
     <div class="pdf-edits">
-      <button type="button" class="btn btn-sm" onClick=${() => setOpen(!open)}>${open ? '▾' : '▸'} ✏️ Ajustar textos só neste PDF${changed ? ' (com ajustes)' : ''}</button>
+      <button type="button" class="btn btn-sm" onClick=${() => setOpen(!open)}>${open ? '▾' : '▸'} ✏️ Ajustar textos do PDF${changed ? ' (com ajustes)' : ''}</button>
       ${open && html`
-        <p class="muted small">Mude o que precisar (ex.: “juntas” → “juntos” para um paciente homem). Vale só para este PDF:
-          os textos prontos e a consulta continuam iguais.</p>
+        <p class="muted small">Mude o que precisar (ex.: “juntas” → “juntos” para um paciente homem). Vale só para o PDF deste paciente
+          (fica guardado para os próximos); os textos prontos e a consulta continuam iguais.</p>
         <div class="pdf-replace">
           <span class="small">Trocar</span>
           <input value=${from} onInput=${(e) => setFrom(e.target.value)} placeholder="juntas" aria-label="Palavra a trocar" />
@@ -505,12 +505,43 @@ function printReport(props) {
 
 const PH_POSES = [['frente', 'Frente'], ['lado', 'Lado'], ['costas', 'Costas'], ['outra', 'Outra']];
 
-export function ReportModal({ data, onClose }) {
+// Ajustes de texto do PDF ficam salvos por paciente (no banco; e no aparelho, como reserva) junto com o texto original
+// de cada um. Na próxima vez, só voltam os ajustes cujo texto original não mudou (ex.: combinados de uma consulta nova
+// não herdam o ajuste da anterior).
+const LS_EDITS = (id) => `report_edits_${id}`;
+function savedEditsOf(data) {
+  let v = data.patient.report_edits;
+  if (!v) { try { v = JSON.parse(localStorage.getItem(LS_EDITS(data.patient.id)) || 'null'); } catch { v = null; } }
+  return v || null;
+}
+function restoreEdits(saved, data) {
+  const out = {};
+  let dropped = 0;
+  if (!saved) return { edits: out, dropped, message: '' };
+  if (saved.combo) { if (saved.combo.base === comboOf(data).text) out.combo = saved.combo.text; else dropped++; }
+  const recs = new Map(chosenRecsOf(data).map((r) => [r.id, r]));
+  for (const [id, e] of Object.entries(saved.recs || {})) {
+    const r = recs.get(id);
+    if (r && r.body === e.base) (out.recs ||= {})[id] = e.text; else if (r) dropped++;
+  }
+  return { edits: out, dropped, message: saved.message || '' };
+}
+function packEdits(edits, data, message) {
+  const recs = new Map(chosenRecsOf(data).map((r) => [r.id, r]));
+  const v = {};
+  if (edits.combo != null) v.combo = { base: comboOf(data).text, text: edits.combo };
+  for (const [id, text] of Object.entries(edits.recs || {})) if (recs.has(id)) (v.recs ||= {})[id] = { base: recs.get(id).body, text };
+  if (message) v.message = message;
+  return Object.keys(v).length ? v : null;
+}
+
+export function ReportModal({ data, onClose, onEditsSaved = () => {} }) {
+  const restored = useMemo(() => restoreEdits(savedEditsOf(data), data), []);
   const hasCombo = (data.consultations || []).some((c) => c.anamnesis?.combinados?.trim())
     || (data.combos || []).some((r) => (data.patientRecs || []).some((x) => x.recommendation_id === r.id));
   const [parts, setParts] = useState({ combinados: hasCombo, body: true, labs: (data.labResults || []).length > 0, questions: (data.responses || []).length > 0 });
-  const [message, setMessage] = useState('');
-  const [edits, setEdits] = useState({});
+  const [message, setMessage] = useState(restored.message);
+  const [edits, setEdits] = useState(restored.edits);
   // Fotos de evolução: lista leve (sem a imagem); as imagens das duas datas escolhidas são buscadas ao gerar.
   const [phList, setPhList] = useState([]);
   // Dois comparativos, nesta ordem: de agora (penúltima × última) e desde o início (primeira × última).
@@ -561,6 +592,7 @@ export function ReportModal({ data, onClose }) {
       <label class="checkbox-line"><input type="checkbox" checked=${parts.questions} onChange=${() => toggle('questions')} /> Questionários semanais (uma resposta: a resposta completa; várias: gráficos e as respostas escritas de cada data)</label>
       <label class="checkbox-line"><input type="checkbox" checked=${parts.labs} onChange=${() => toggle('labs')} /> Exames laboratoriais (tabela com o último resultado e o anterior)</label>
       <${PdfTextEdits} data=${data} parts=${parts} edits=${edits} setEdits=${setEdits} />
+      ${restored.dropped > 0 && html`<p class="muted small">ℹ️ ${restored.dropped} ajuste(s) do PDF anterior não voltaram porque o texto original mudou desde então (ex.: combinados de uma consulta nova).</p>`}
       <label class="field" style="margin-top:12px"><span class="field-label">Mensagem para o paciente (opcional)</span>
         <textarea rows="3" value=${message} onInput=${(e) => setMessage(e.target.value)} placeholder="Ex.: Parabéns pela evolução neste mês!"></textarea>
       </label>
@@ -589,6 +621,11 @@ export function ReportModal({ data, onClose }) {
                 rows: PH_POSES.map(([k, label]) => ({ label, left: of(c.a, k), right: of(c.b, k) })).filter((r) => r.left.length || r.right.length) }));
             } catch (_) { /* sem as fotos */ }
           }
+          // Guarda os ajustes e a mensagem para o próximo PDF deste paciente.
+          const packed = packEdits(edits, data, message.trim());
+          try { if (packed) localStorage.setItem(LS_EDITS(data.patient.id), JSON.stringify(packed)); else localStorage.removeItem(LS_EDITS(data.patient.id)); } catch { /* sem espaço */ }
+          run(supabase.from('patients').update({ report_edits: packed }).eq('id', data.patient.id)).catch(() => { /* coluna ainda não criada: fica a reserva do aparelho */ });
+          onEditsSaved(packed);
           printReport({ data, parts, message: message.trim(), brand: brand || {}, images, edits, photos }); onClose();
         }}>🖨️ Gerar PDF</button>
       </div>
