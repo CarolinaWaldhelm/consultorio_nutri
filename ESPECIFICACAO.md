@@ -1125,3 +1125,4 @@ no `extensao-nutrium/README.md`):
 - Fotos: cada foto tem "✏️ Corrigir" (data e posição) e "🗑️ Apagar" embaixo; na janela de adicionar, as fotos recém-coladas têm a posição para trocar e o botão de tirar.
 - PDF: opção "Evolução em fotos (antes × depois)" na janela do relatório, ligada quando o paciente tem fotos; escolhe as duas datas (abre na primeira e na última). Entra logo depois da composição corporal, uma linha por posição (frente, lado, costas, outra), com "sem foto" quando faltar.
 - PDF, evolução em fotos: dois comparativos para marcar, cada um com as duas datas ajustáveis, nesta ordem (pedido dela): "De agora" (penúltima × última) primeiro e "Desde o início" (primeira × última) embaixo. "De agora" vem desmarcado quando só há fotos de 2 datas (seria igual ao outro).
+- Questionários, quadro "Taxa de resposta": linha fixa "Total enviado desde o início: N questionário(s) (o primeiro em dd/mm/aaaa)", contada no próprio banco (não depende do mês escolhido).

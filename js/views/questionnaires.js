@@ -368,6 +368,13 @@ export function StatsCard({ data }) {
   // "Por mês": só os meses em que houve envio de questionário.
   const sendMonths = useMemo(() => data.sends.map((s) => dateOf(s.sent_at).slice(0, 7)), [data]);
   const [range, picker, pkey] = usePeriod(first, today, sendMonths);
+  // Total desde o início: contado no banco (a lista carregada pode vir cortada em 1000 linhas).
+  const [allSent, setAllSent] = useState(null);
+  useEffect(() => {
+    supabase.from('questionnaire_sends').select('id', { count: 'exact', head: true })
+      .then(({ count, error }) => setAllSent(error || count == null ? data.sends.length : count))
+      .catch(() => setAllSent(data.sends.length));
+  }, [data.sends.length]);
   const st = useMemo(() => responseStats(data.sends, { sinceISO: range.from, untilISO: range.to }), [data, pkey]);
   const noAnswer = st.closed - st.answered;
   // Percentuais que somam 100%: o último é o que falta.
@@ -380,6 +387,7 @@ export function StatsCard({ data }) {
         <h2 class="card-title">📊 Taxa de resposta</h2>
         ${picker}
       </div>
+      ${allSent != null && allSent > 0 && html`<p class="q-total">📨 Total enviado desde o início: <strong><${CountUp} value=${allSent} /></strong> questionário(s) <span class="muted small">(o primeiro em ${fmtDate(first)})</span></p>`}
       ${st.total === 0 && html`<p class="muted">Nenhum envio neste período.</p>`}
       ${st.total > 0 && html`
         <div class="pie-row">

@@ -433,5 +433,5 @@ export function useTween(target, ms = 850) {
 export function CountUp({ value, suffix = '', fallback = '–' }) {
   const v = useTween(value);
   if (value == null) return fallback;
-  return html`<span class="count-up">${Math.round(v)}${suffix}</span>`;
+  return html`<span class="count-up">${Math.round(v).toLocaleString('pt-BR')}${suffix}</span>`;
 }
