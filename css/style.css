@@ -970,3 +970,7 @@ a:hover { color: var(--primary-dark); }
 .since-tag.all { background: #e3f1e8; color: #1a7f4e; }
 .since-tag.none { background: #f8e9e2; color: #a14a24; }
 .q-since { margin: 2px 0 6px; }
+/* Prescrição: cada item com título em destaque e uma linha separando do anterior */
+.exreq-rx .rt-h2 { font-size: 1.05rem; font-weight: 700; color: var(--rv); margin: 14px 0 4px; padding-top: 12px; border-top: 1px solid #d9d2c3; display: flex; align-items: center; gap: 8px; break-after: avoid; page-break-after: avoid; }
+.exreq-rx .rt-h2::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--rv); flex: none; }
+.exreq-rx .rt > .rt-h2:first-child { border-top: 0; padding-top: 0; margin-top: 4px; }

@@ -84,10 +84,10 @@ export function PatientRecs({ patientId, patientName = '', recs, selected, onCha
     </section>`;
 }
 
-/** Folha de prescrição: junta os textos ligados (título em negrito + texto), dá para ajustar (doses deste paciente)
+/** Folha de prescrição: junta os textos ligados (título de destaque "## " + texto; no PDF cada um ganha uma linha separando), dá para ajustar (doses deste paciente)
  *  e imprime separada do relatório, com o mesmo cabeçalho e assinatura do pedido de exames. */
 function PrescriptionModal({ patient, chosen, onClose }) {
-  const [text, setText] = useState(() => chosen.map((r) => `**${r.title}**\n${r.body.trim()}`).join('\n\n'));
+  const [text, setText] = useState(() => chosen.map((r) => `## ${r.title}\n${r.body.trim()}`).join('\n\n'));
   const [date, setDate] = useState(todayISO());
   async function go() { await printDocument({ patient, text, date, kicker: 'Prescrição', plain: true }); onClose(); }
   return html`

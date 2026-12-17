@@ -42,7 +42,7 @@ function ExamSheet({ brand, patient, text, date, kicker = 'Pedido de exames', pl
         const parsed = parseExamText(text);
         const first = parsed.find((x) => x.kind === 'group' || x.kind === 'item');
         const last = [...parsed].reverse().find((x) => x.kind === 'item');
-        if (plain || !first || !last) return html`<div class="exreq-body"><${RichText} text=${text} /></div>`;
+        if (plain || !first || !last) return html`<div class=${'exreq-body' + (plain ? ' exreq-rx' : '')}><${RichText} text=${text} /></div>`;
         return html`<div class="exreq-body">
           <${RichText} text=${lines.slice(0, first.i).join('\n')} />
           <div class="exreq-cols">${(() => {
