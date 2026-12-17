@@ -6,7 +6,7 @@ import { fmtDate, todayISO, nowHM } from '../lib/util.js';
 import { loadAgenda, consultationEvents, matchEvent, hasEnded } from '../lib/agenda.js';
 import { apptReminderList, fillApptMessage, whatsappUrl, whatsappNumber, channelColumn, newToken, confirmLink, DEFAULT_APPT_MESSAGE, fillRebookMessage, DEFAULT_REBOOK_MESSAGE, fillNoShowMessage, DEFAULT_NOSHOW_MESSAGE } from '../lib/questionnaires.js';
 import { RESPONSE_LABEL, prefsText, attendanceOf, STATUS_LABEL, CANCEL_REASONS, lateAfterConfirm } from '../lib/appointments.js';
-import { syncSnapshot, cancelledEvents } from '../lib/snapshot.js';
+import { syncSnapshot, cancelledEvents, withoutSameDayRebook } from '../lib/snapshot.js';
 import { ErrorBox, Loading, CopyName, Stepper } from './common.js';
 import { deliverNutrium } from '../lib/nutriumext.js';
 
@@ -353,8 +353,7 @@ function TodayCard({ data }) {
     run(supabase.from('appointment_attendance').select('*').eq('event_date', today)),
     run(supabase.from('consultations').select('patient_id, date').eq('date', today)),
   ]).then(([{ list: active }, cancelled, rems, att, consults]) => {
-    const activeKeys = new Set(active.map((ev) => `${ev.uid || ev.key}|${ev.start}`));
-    const list = [...active, ...cancelled.filter((c) => !activeKeys.has(c.key))];
+    const list = [...active, ...withoutSameDayRebook(cancelled, active.map((ev) => ({ ...ev, key: `${ev.uid || ev.key}|${ev.start}` })))];
     const byKey = new Map(rems.map((r) => [r.event_key, r]));
     const attByKey = new Map(att.map((r) => [r.event_key, r]));
     const consultDays = new Set(consults.map((c) => `${c.patient_id}|${c.date}`));

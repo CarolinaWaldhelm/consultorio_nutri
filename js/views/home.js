@@ -13,7 +13,7 @@ import { Modal, Field, ErrorBox, Loading, go, usePaged, CopyName, ParticularTag 
 import { TodoCard } from './todos.js';
 import { RoutinesCard } from './routines.js';
 import { CalendarCard } from './calendar.js';
-import { syncSnapshot, cancelledEvents } from '../lib/snapshot.js';
+import { syncSnapshot, cancelledEvents, withoutSameDayRebook } from '../lib/snapshot.js';
 import { PatientPeek } from './peek.js';
 
 const ALERT_DAYS = 50;
@@ -105,8 +105,7 @@ export function Home() {
         const key = `${ev.uid}|${ev.start}`;
         return { ...ev, ...matchEvent(ev, patients), key, confirm: apptMeta.rem.get(key) || null, attendance: apptMeta.att.get(key) || null };
       });
-      const keys = new Set(active.map((ev) => ev.key));
-      const gone = cancelSnap.filter((ev) => ev.start >= calPeriod.from && ev.start <= calPeriod.to && !keys.has(ev.key))
+      const gone = withoutSameDayRebook(cancelSnap.filter((ev) => ev.start >= calPeriod.from && ev.start <= calPeriod.to), active)
         .map((ev) => ({ ...ev, attendees: [], confirm: apptMeta.rem.get(ev.key) || null, attendance: apptMeta.att.get(ev.key) || null, lastMinute: lastMinute(ev) }));
       return [...active, ...gone];
     }

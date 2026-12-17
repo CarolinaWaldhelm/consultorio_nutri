@@ -44,3 +44,14 @@ export async function cancelledEvents(from, to, patients) {
     cancelled: true, movedTo: r.moved_to || null, cancelledAt: r.cancelled_at || null,
   }));
 }
+
+/** Tira das canceladas as que o paciente remarcou para o mesmo dia (a consulta nova já está na agenda): não é
+ *  cancelamento de verdade e não deve aparecer como um segundo paciente na lista. Também tira as de mesma chave. */
+export function withoutSameDayRebook(cancelled, active) {
+  const keys = new Set(active.map((ev) => ev.key || `${ev.uid}|${ev.start}`));
+  const norm = (s) => String(s || '').trim().toLowerCase();
+  const sameDay = new Set(active.flatMap((ev) => [ev.patient?.id && `${ev.patient.id}|${ev.start}`, (ev.patientName || ev.patient?.name) && `n:${norm(ev.patient?.name || ev.patientName)}|${ev.start}`]).filter(Boolean));
+  return cancelled.filter((c) => !keys.has(c.key)
+    && !(c.patient?.id && sameDay.has(`${c.patient.id}|${c.start}`))
+    && !((c.patientName || c.patient?.name) && sameDay.has(`n:${norm(c.patient?.name || c.patientName)}|${c.start}`)));
+}

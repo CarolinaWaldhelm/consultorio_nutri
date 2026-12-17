@@ -6,7 +6,7 @@ import { fmtDate, todayISO, nowHM } from '../lib/util.js';
 import { loadAgenda, consultationEvents, matchEvent, hasEnded } from '../lib/agenda.js';
 import { fillApptMessage, DEFAULT_APPT_MESSAGE, DEFAULT_RETURN_MESSAGE, fillReturnMessage, DEFAULT_RECENT_RETURN_MESSAGE, RECENT_RETURN_DAYS, DEFAULT_REBOOK_MESSAGE, fillRebookMessage, DEFAULT_NOSHOW_MESSAGE, fillNoShowMessage, WAIT_FIRST_MIN, WAIT_RETURN_MIN } from '../lib/questionnaires.js';
 import { attendanceOf, reminderOutcomes } from '../lib/appointments.js';
-import { syncSnapshot, cancelledEvents } from '../lib/snapshot.js';
+import { syncSnapshot, cancelledEvents, withoutSameDayRebook } from '../lib/snapshot.js';
 import { ErrorBox, Loading, AutoText, MonthPick, CountUp } from './common.js';
 import { ApptRemindersTab } from './apptreminders.js';
 
@@ -36,9 +36,8 @@ async function loadPast(from, patients, to = null) {
   if (events) {
     try { await syncSnapshot(events, patients); } catch { /* segue sem */ }
     list = consultationEvents(events, from, today).map((ev) => ({ ...ev, ...matchEvent(ev, patients), key: `${ev.uid}|${ev.start}` }));
-    const keys = new Set(list.map((ev) => ev.key));
     const cancelled = await cancelledEvents(from, today, patients).catch(() => []);
-    list = [...list, ...cancelled.filter((c) => !keys.has(c.key))];
+    list = [...list, ...withoutSameDayRebook(cancelled, list)];
   } else {
     const rows = await run(supabase.from('nutrium_appointments').select('*').gte('date', from).lte('date', today));
     const byId = new Map(patients.map((p) => [p.id, p]));
