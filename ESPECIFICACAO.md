@@ -1130,3 +1130,4 @@ no `extensao-nutrium/README.md`):
 - Consulta cancelada e remarcada para o mesmo dia (evento novo na agenda): a cancelada não aparece mais (nem nos lembretes do dia, nem na lista de comparecimento/estatísticas, nem no calendário), para o paciente não aparecer duas vezes. Vale pelo paciente (ou pelo nome) e pela data.
 - Prescrição (PDF): cada texto entra com título de destaque ("## Título" no texto), com bolinha colorida e uma linha fina separando do item anterior.
 - PDF do relatório, Recomendações: cada título com bolinha colorida, em negrito, e uma linha fina separando do item anterior (como na prescrição); o primeiro de cada categoria fica sem a linha.
+- PDF: título que é uma frase inteira (termina em ponto ou passa de 80 letras) conta como texto: não é mais arrastado para a folha seguinte junto com uma imagem que não coube (deixava um buraco em branco). Títulos curtos continuam presos ao que vem depois.

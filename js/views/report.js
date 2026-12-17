@@ -333,7 +333,10 @@ function textLines(text) {
     const { type, text: plain, id, size, align } = lineType(t);
     const g = out.length ? Math.min(gaps, 3) : 0;
     // Títulos/subtítulos (e linhas que terminam em ":") não ficam sozinhos no pé da folha.
-    out.push({ t, type, text: plain, id, size, align, gap: g > 0, gaps: g, keep: type[0] === 'h' || /:\s*$/.test(t) });
+    // Título de verdade (curto, sem ponto final) não fica sozinho no pé da folha. Uma frase inteira formatada como título
+    // (termina em ponto, ou é longa) é texto: pode ficar na folha mesmo que o que vem depois (ex.: uma imagem) vá para a próxima.
+    const isTitle = type[0] === 'h' && !/[.!?…]["”']?\s*$/.test(plain) && plain.replace(/\*\*/g, '').length <= 80;
+    out.push({ t, type, text: plain, id, size, align, gap: g > 0, gaps: g, keep: isTitle || /:\s*$/.test(t) });
     gaps = 0;
   }
   return out;
