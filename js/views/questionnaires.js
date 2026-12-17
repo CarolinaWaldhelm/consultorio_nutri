@@ -37,11 +37,11 @@ export async function loadQuestionnaireData() {
   return { patients: qPatients, questionnaires, sends, settings, agendaPairs };
 }
 
-/** "2 de 3 respondidos" desde a última consulta (short: versão curta para a lista de enviados). */
-function SinceTag(x, short = false) {
+/** "2 de 3 respondidos" desde a última consulta (coluna da lista de questionários enviados). */
+function SinceTag(x) {
   if (!x || !x.sent) return html`<span class="muted small">nenhum ainda</span>`;
   const t = `${x.answered} de ${x.sent} respondido${x.sent === 1 ? '' : 's'}`;
-  return html`<span class=${'since-tag' + (x.answered === x.sent ? ' all' : x.answered === 0 ? ' none' : '')} title=${`Desde a consulta de ${fmtDate(x.since)}: ${x.sent} enviado(s), ${x.answered} respondido(s)`}>${t}${short ? ' desde a consulta' : ''}</span>`;
+  return html`<span class=${'since-tag' + (x.answered === x.sent ? ' all' : x.answered === 0 ? ' none' : '')} title=${`Desde a consulta de ${fmtDate(x.since)}: ${x.sent} enviado(s), ${x.answered} respondido(s)`}>${t}</span>`;
 }
 
 export function sendPlan(data, today = todayISO()) {
@@ -222,14 +222,13 @@ function SendsTab({ data, reload, goModels, onSent = () => {} }) {
         </div>
         <table class="table">
           <thead><tr><th style="width:36px"><input type="checkbox" aria-label="Marcar ou desmarcar todos" checked=${allOn} disabled=${!pending.length}
-            onChange=${() => setSelected(allOn ? new Set() : new Set(pending.map((d) => d.patient.id)))} /></th><th>Paciente</th><th>Última consulta</th><th title="Questionários respondidos desde a última consulta">Desde a consulta</th><th>Último questionário</th><th></th></tr></thead>
+            onChange=${() => setSelected(allOn ? new Set() : new Set(pending.map((d) => d.patient.id)))} /></th><th>Paciente</th><th>Última consulta</th><th>Último questionário</th><th></th></tr></thead>
           <tbody>
             ${plan.due.map(({ patient: p }) => html`
               <tr class=${sent[p.id] ? 'row-sent' : ''}>
                 <td><input type="checkbox" aria-label=${'Selecionar ' + p.name} disabled=${!!sent[p.id]} checked=${!!sent[p.id] || selected.has(p.id)} onChange=${() => toggle(p.id)} /></td>
                 <td><a href=${'#/paciente/' + p.id}>${p.name}</a><${CopyName} name=${p.name} patient=${p} />${!whatsappNumber(p.phone) ? html` <span class="badge badge-warn" title="Sem telefone: dá para mandar pela Nutrium; salve o telefone na lista abaixo">sem telefone</span>` : ''}</td>
                 <td>${fmtDate(p.last_consult)} <span class="muted small">(${daysAgoLabel(p.last_consult).toLowerCase()})</span></td>
-                <td>${SinceTag(sinceConsult(data.sends, p.id, p.last_consult))}</td>
                 <td>${(() => {
                   // Só conta o que foi enviado depois da última consulta: a consulta zera a situação.
                   const last = data.sends.filter((x) => x.patient_id === p.id && dateOf(x.created_at) >= p.last_consult && !(sent[p.id] && x.id === sent[p.id].id))
@@ -514,7 +513,7 @@ export function SentList({ data }) {
       ${!forecast && rows.length > 0 && html`
         <div class="table-scroll">
           <table class="table">
-            <thead><tr><th>Paciente</th><th>Enviado em</th><th>Situação</th><th></th></tr></thead>
+            <thead><tr><th>Paciente</th><th title="Questionários respondidos desde a última consulta">Desde a consulta</th><th>Enviado em</th><th>Situação</th><th></th></tr></thead>
             <tbody>
               ${shown.map((s) => {
                 const p = pById.get(s.patient_id);
@@ -522,7 +521,8 @@ export function SentList({ data }) {
                 const st = statusOf(s);
                 return html`
                   <tr>
-                    <td>${p ? html`<a href=${'#/paciente/' + p.id}>${p.name}</a><${CopyName} name=${p.name} patient=${p} />` : '—'}<div class="muted small">${qById.get(s.questionnaire_id)?.name || ''}${p?.last_consult ? html` · ${SinceTag(sinceConsult(data.sends, p.id, p.last_consult), true)}` : ''}</div></td>
+                    <td>${p ? html`<a href=${'#/paciente/' + p.id}>${p.name}</a><${CopyName} name=${p.name} patient=${p} />` : '—'}<div class="muted small">${qById.get(s.questionnaire_id)?.name || ''}</div></td>
+                    <td>${p?.last_consult ? SinceTag(sinceConsult(data.sends, p.id, p.last_consult)) : html`<span class="muted small">—</span>`}</td>
                     <td>${sent === today ? 'hoje' : fmtDate(sent)}${secondIds.has(s.id) ? html` <span class="badge badge-warn" title="O questionário anterior ficou sem resposta">2ª tentativa</span>` : ''}
                       <div>${chan(s)}</div></td>
                     <td>
