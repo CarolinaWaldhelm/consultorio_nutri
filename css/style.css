@@ -966,4 +966,7 @@ a:hover { color: var(--primary-dark); }
 .rpt-ph-title { font-weight: 600; margin: 3mm 0 1mm; }
 .rpt-ph-pick label { display: inline-flex; align-items: center; gap: 6px; }
 .rpt-ph-pick label input { width: auto; }
-.q-total { margin: -4px 0 12px; font-size: .92rem; }
+.since-tag { font-size: .8rem; padding: 1px 7px; border-radius: 999px; background: #f3efe4; color: #7a6a3a; white-space: nowrap; }
+.since-tag.all { background: #e3f1e8; color: #1a7f4e; }
+.since-tag.none { background: #f8e9e2; color: #a14a24; }
+.q-since { margin: 2px 0 6px; }

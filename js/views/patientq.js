@@ -2,12 +2,13 @@
 import { html, useState, useMemo } from '../lib/preact.js';
 import { supabase, run } from '../lib/db.js';
 import { fmtDate } from '../lib/util.js';
-import { dateOf, responseStats, durationLabel, durationText } from '../lib/questionnaires.js';
+import { dateOf, responseStats, durationLabel, durationText, sinceConsult } from '../lib/questionnaires.js';
 import { MetricChart } from './charts.js';
 import { AnswersView } from './questionnaires.js';
 import { ChoiceGrid, choiceQuestions } from './qgrid.js';
 
-export function QuestionnaireCard({ patient, responses, questionnaires, sends, onToggle }) {
+export function QuestionnaireCard({ patient, responses, questionnaires, sends, onToggle, lastConsult = null }) {
+  const since = useMemo(() => sinceConsult(sends.map((s) => ({ ...s, patient_id: patient.id })), patient.id, lastConsult), [sends, lastConsult]);
   const [expanded, setExpanded] = useState(null);
   const qById = useMemo(() => new Map(questionnaires.map((q) => [q.id, q])), [questionnaires]);
   const pending = sends.find((s) => !s.answered_at && !s.expired_at);
@@ -54,6 +55,7 @@ export function QuestionnaireCard({ patient, responses, questionnaires, sends, o
       </div>
       ${stats.closed > 0 && html`
         <p class="small"><strong>Taxa de resposta: ${stats.rate}%</strong> <span class="muted">(${stats.answered} de ${stats.closed} questionário(s)${stats.fillCount ? ` · costuma preencher em ${durationText(stats.fillMedianHours)}` : ''})</span></p>`}
+      ${since && html`<p class="small q-since">📬 Desde a última consulta (${fmtDate(since.since)}): <strong>${since.answered} respondido${since.answered === 1 ? '' : 's'}</strong> de ${since.sent} enviado${since.sent === 1 ? '' : 's'}${since.sent === 0 ? ' (nenhum enviado ainda)' : ''}</p>`}
       ${pending && html`<p class="muted small">🟡 Questionário enviado em ${fmtDate(dateOf(pending.sent_at))}, aguardando resposta.</p>`}
       ${!responses.length && html`<p class="muted">Nenhum questionário respondido ainda.</p>`}
       ${grids.map((g) => html`

@@ -17,6 +17,13 @@ import { ReportModal } from './report.js';
 import { PatientRecs } from './patientrecs.js';
 import { ExamRequestFlow, isExamPending, examState, saveExamState, isExamTitle } from './examreq.js';
 
+/** Última consulta que já aconteceu: a mais recente entre as registradas na ficha e a da planilha do Nutrium. */
+function lastConsultOf(patient, consultations) {
+  const today = todayISO();
+  const ds = [patient.last_consult, ...(consultations || []).map((c) => c.date)].filter((d) => d && d <= today).sort();
+  return ds[ds.length - 1] || null;
+}
+
 export function PatientPage({ id }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -163,6 +170,7 @@ export function PatientPage({ id }) {
         patient=${patient}
         responses=${data.responses}
         sends=${data.sends}
+        lastConsult=${lastConsultOf(patient, consultations)}
         questionnaires=${data.questionnaires}
         onToggle=${(v) => setData((d) => ({ ...d, patient: { ...d.patient, questionnaires_active: v } }))}
       />

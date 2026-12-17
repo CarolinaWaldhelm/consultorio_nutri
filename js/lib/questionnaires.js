@@ -346,3 +346,10 @@ export function sendStatus(s, today = todayISO()) {
   if (s.expired_at || daysBetween(dateOf(s.sent_at), today) >= 7) return 'sem_resposta';
   return 'pendente';
 }
+
+/** Desde a última consulta: quantos questionários foram enviados e quantos respondidos (envios a partir do dia da consulta). */
+export function sinceConsult(sends, patientId, lastConsult) {
+  if (!lastConsult) return null;
+  const list = sends.filter((s) => s.patient_id === patientId && dateOf(s.sent_at || s.created_at) >= lastConsult);
+  return { sent: list.length, answered: list.filter((s) => s.answered_at).length, since: lastConsult };
+}

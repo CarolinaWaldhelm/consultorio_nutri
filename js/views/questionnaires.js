@@ -6,6 +6,7 @@ import { supabase, run } from '../lib/db.js';
 import { fmtDate, daysBetween, todayISO, daysAgoLabel, norm } from '../lib/util.js';
 import { loadAgenda, consultationEvents, matchEvent, windowDays } from '../lib/agenda.js';
 import {
+  sinceConsult,
   planSends, consultSoonIds, newToken, formLink, channelColumn, sendStatus, fillMessage, whatsappUrl, whatsappNumber, dateOf, responseStats, durationLabel, durationText,
   DEFAULT_FREQUENCY, DEFAULT_START_DATE, DEFAULT_MESSAGE, QUESTION_TYPES, secondTryIds,
 } from '../lib/questionnaires.js';
@@ -34,6 +35,13 @@ export async function loadQuestionnaireData() {
   const { last } = await attendedLastConsult(patients, events);
   const qPatients = patients.map((p) => ({ ...p, last_consult_listed: p.last_consult, last_consult: last.get(p.id) || null }));
   return { patients: qPatients, questionnaires, sends, settings, agendaPairs };
+}
+
+/** "2 de 3 respondidos" desde a última consulta (short: versão curta para a lista de enviados). */
+function SinceTag(x, short = false) {
+  if (!x || !x.sent) return html`<span class="muted small">nenhum ainda</span>`;
+  const t = `${x.answered} de ${x.sent} respondido${x.sent === 1 ? '' : 's'}`;
+  return html`<span class=${'since-tag' + (x.answered === x.sent ? ' all' : x.answered === 0 ? ' none' : '')} title=${`Desde a consulta de ${fmtDate(x.since)}: ${x.sent} enviado(s), ${x.answered} respondido(s)`}>${t}${short ? ' desde a consulta' : ''}</span>`;
 }
 
 export function sendPlan(data, today = todayISO()) {
@@ -214,13 +222,14 @@ function SendsTab({ data, reload, goModels, onSent = () => {} }) {
         </div>
         <table class="table">
           <thead><tr><th style="width:36px"><input type="checkbox" aria-label="Marcar ou desmarcar todos" checked=${allOn} disabled=${!pending.length}
-            onChange=${() => setSelected(allOn ? new Set() : new Set(pending.map((d) => d.patient.id)))} /></th><th>Paciente</th><th>Última consulta</th><th>Último questionário</th><th></th></tr></thead>
+            onChange=${() => setSelected(allOn ? new Set() : new Set(pending.map((d) => d.patient.id)))} /></th><th>Paciente</th><th>Última consulta</th><th title="Questionários respondidos desde a última consulta">Desde a consulta</th><th>Último questionário</th><th></th></tr></thead>
           <tbody>
             ${plan.due.map(({ patient: p }) => html`
               <tr class=${sent[p.id] ? 'row-sent' : ''}>
                 <td><input type="checkbox" aria-label=${'Selecionar ' + p.name} disabled=${!!sent[p.id]} checked=${!!sent[p.id] || selected.has(p.id)} onChange=${() => toggle(p.id)} /></td>
                 <td><a href=${'#/paciente/' + p.id}>${p.name}</a><${CopyName} name=${p.name} patient=${p} />${!whatsappNumber(p.phone) ? html` <span class="badge badge-warn" title="Sem telefone: dá para mandar pela Nutrium; salve o telefone na lista abaixo">sem telefone</span>` : ''}</td>
                 <td>${fmtDate(p.last_consult)} <span class="muted small">(${daysAgoLabel(p.last_consult).toLowerCase()})</span></td>
+                <td>${SinceTag(sinceConsult(data.sends, p.id, p.last_consult))}</td>
                 <td>${(() => {
                   // Só conta o que foi enviado depois da última consulta: a consulta zera a situação.
                   const last = data.sends.filter((x) => x.patient_id === p.id && dateOf(x.created_at) >= p.last_consult && !(sent[p.id] && x.id === sent[p.id].id))
@@ -368,13 +377,6 @@ export function StatsCard({ data }) {
   // "Por mês": só os meses em que houve envio de questionário.
   const sendMonths = useMemo(() => data.sends.map((s) => dateOf(s.sent_at).slice(0, 7)), [data]);
   const [range, picker, pkey] = usePeriod(first, today, sendMonths);
-  // Total desde o início: contado no banco (a lista carregada pode vir cortada em 1000 linhas).
-  const [allSent, setAllSent] = useState(null);
-  useEffect(() => {
-    supabase.from('questionnaire_sends').select('id', { count: 'exact', head: true })
-      .then(({ count, error }) => setAllSent(error || count == null ? data.sends.length : count))
-      .catch(() => setAllSent(data.sends.length));
-  }, [data.sends.length]);
   const st = useMemo(() => responseStats(data.sends, { sinceISO: range.from, untilISO: range.to }), [data, pkey]);
   const noAnswer = st.closed - st.answered;
   // Percentuais que somam 100%: o último é o que falta.
@@ -387,7 +389,6 @@ export function StatsCard({ data }) {
         <h2 class="card-title">📊 Taxa de resposta</h2>
         ${picker}
       </div>
-      ${allSent != null && allSent > 0 && html`<p class="q-total">📨 Total enviado desde o início: <strong><${CountUp} value=${allSent} /></strong> questionário(s) <span class="muted small">(o primeiro em ${fmtDate(first)})</span></p>`}
       ${st.total === 0 && html`<p class="muted">Nenhum envio neste período.</p>`}
       ${st.total > 0 && html`
         <div class="pie-row">
@@ -521,7 +522,7 @@ export function SentList({ data }) {
                 const st = statusOf(s);
                 return html`
                   <tr>
-                    <td>${p ? html`<a href=${'#/paciente/' + p.id}>${p.name}</a><${CopyName} name=${p.name} patient=${p} />` : '—'}<div class="muted small">${qById.get(s.questionnaire_id)?.name || ''}</div></td>
+                    <td>${p ? html`<a href=${'#/paciente/' + p.id}>${p.name}</a><${CopyName} name=${p.name} patient=${p} />` : '—'}<div class="muted small">${qById.get(s.questionnaire_id)?.name || ''}${p?.last_consult ? html` · ${SinceTag(sinceConsult(data.sends, p.id, p.last_consult), true)}` : ''}</div></td>
                     <td>${sent === today ? 'hoje' : fmtDate(sent)}${secondIds.has(s.id) ? html` <span class="badge badge-warn" title="O questionário anterior ficou sem resposta">2ª tentativa</span>` : ''}
                       <div>${chan(s)}</div></td>
                     <td>
