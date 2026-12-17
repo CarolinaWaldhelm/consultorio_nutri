@@ -229,10 +229,10 @@ function Report({ data, parts, message, brand, images = new Map(), edits = {}, p
     // Título + parágrafos em blocos separados: um texto longo pode continuar na folha seguinte sem ser cortado.
     // Separadas pela categoria que ela definiu na aba Recomendações (ex.: Doenças/Condições, Sono, Suplementação).
     chosenRecs.forEach((r, i) => {
-      if (i === 0 || (chosenRecs[i - 1].category || '') !== (r.category || '')) {
-        add('rec-cat-' + r.id, html`<div class="rpt-rec-cat">${r.category || 'Outras'}</div>`, { keepNext: true });
-      }
-      add('rec-t-' + r.id, html`<div class="rpt-rec-title">${r.title}</div>`, { keepNext: true });
+      const newCat = i === 0 || (chosenRecs[i - 1].category || '') !== (r.category || '');
+      if (newCat) add('rec-cat-' + r.id, html`<div class="rpt-rec-cat">${r.category || 'Outras'}</div>`, { keepNext: true });
+      // Título com bolinha e uma linha fina separando do texto anterior (como na prescrição); o primeiro de cada categoria sem linha.
+      add('rec-t-' + r.id, html`<div class=${'rpt-rec-title' + (newCat ? ' first' : '')}>${r.title}</div>`, { keepNext: true });
       const lines = textLines(r.body);
       lines.forEach((ln, k) => add('rec-' + r.id + '-' + k, null, {
         keepNext: ln.keep && k < lines.length - 1, cont: k > 0 && !ln.gap, img: imgOf(ln),

@@ -645,10 +645,12 @@ body.drawer-open .prec-item { font-size: .82rem; }
   body.drawer-open .patient-side { display: none; }
 }
 
-.rpt-rec-title { font-family: Georgia, serif; font-size: 1rem; color: var(--rv); padding-top: 10px; margin-bottom: 3px; }
+.rpt-rec-title { font-size: 1rem; font-weight: 700; color: var(--rv); margin-top: 12px; padding-top: 11px; border-top: 1px solid #d9d2c3; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+.rpt-rec-title::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--rv); flex: none; }
+.rpt-rec-title.first { border-top: 0; padding-top: 4px; margin-top: 6px; }
 .rpt-rec-body { font-size: .86rem; line-height: 1.55; white-space: pre-wrap; }
 /* espaço das linhas em branco: inline (padding-top = n × 1 linha) */
-.rpt-rec-body.last { padding-bottom: 10px; border-bottom: 1px solid #f0ebe0; }
+.rpt-rec-body.last { padding-bottom: 4px; }
 
 .rec-switch { display: inline-flex; align-items: center; gap: 6px; font-size: .82rem; color: var(--primary-dark); cursor: pointer; margin-right: 4px; min-width: 78px; }
 .rec-switch.off { color: var(--muted); }
