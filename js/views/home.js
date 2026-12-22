@@ -15,6 +15,7 @@ import { RoutinesCard } from './routines.js';
 import { CalendarCard } from './calendar.js';
 import { syncSnapshot, cancelledEvents, withoutSameDayRebook } from '../lib/snapshot.js';
 import { PatientPeek } from './peek.js';
+import { TagChips, useTags, tagsOf } from './tags.js';
 
 const ALERT_DAYS = 50;
 const WEEKDAY = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -173,13 +174,16 @@ export function Home() {
   const [daysN, setDaysN] = useState('');
   const [daysMode, setDaysMode] = useState('exato');
   const [onlyPart, setOnlyPart] = useState(false); // filtro: só pacientes particulares
+  const tagState = useTags();
+  const [tagFilter, setTagFilter] = useState(''); // filtro: só quem tem esta etiqueta
   const nDays = /^\d+$/.test(daysN.trim()) ? Number(daysN.trim()) : null;
   const list = useMemo(() => {
     const nq = norm(q);
     // Na busca aparecem todos (inclusive os que passaram do prazo); na lista, só os atuais.
     return (patients || [])
-      .filter((p) => (nq ? norm(p.name).includes(nq) : !isArchived(p)))
+      .filter((p) => (nq || tagFilter ? !nq || norm(p.name).includes(nq) : !isArchived(p)))
       .filter((p) => !onlyPart || p.particular)
+      .filter((p) => !tagFilter || tagState.links.some((l) => l.patient_id === p.id && l.tag_id === tagFilter))
       .filter((p) => {
         if (nDays == null) return true;
         if (!p.last_consult) return false;
@@ -187,7 +191,7 @@ export function Home() {
         return daysMode === 'exato' ? d === nDays : d <= nDays;
       })
       .sort((a, b) => (b.last_consult || '').localeCompare(a.last_consult || '') || a.name.localeCompare(b.name));
-  }, [patients, q, scheduled, nDays, daysMode, onlyPart]);
+  }, [patients, q, scheduled, nDays, daysMode, onlyPart, tagFilter, tagState]);
 
   const [overdueShown, overdueMore] = usePaged(overdue, 'overdue');
   const [listShown, listMore] = usePaged(list, q + "|" + daysN + "|" + daysMode);
@@ -343,6 +347,10 @@ export function Home() {
               <input type="checkbox" class="switch" checked=${onlyPart} onChange=${() => setOnlyPart(!onlyPart)} />
               <span>Só particulares</span>
             </label>
+            ${tagState.tags.length > 0 && html`<select value=${tagFilter} onChange=${(e) => setTagFilter(e.target.value)} aria-label="Filtrar por etiqueta" style="width:auto;margin-left:8px">
+              <option value="">🏷️ Todas as etiquetas</option>
+              ${tagState.tags.map((t) => html`<option value=${t.id}>${t.name} (${tagState.links.filter((l) => l.tag_id === t.id).length})</option>`)}
+            </select>`}
           </div>
         </div>
         ${list.length === 0 && html`
@@ -356,7 +364,7 @@ export function Home() {
               ${listShown.map((p) => html`
                 <tr class="row-link" onClick=${() => go('/paciente/' + p.id)}>
                   <td>
-                    ${p.name}${p.particular ? html`<${ParticularTag} />` : ''}
+                    ${p.name}${p.particular ? html`<${ParticularTag} />` : ''}<${TagChips} small tags=${tagsOf(tagState, p.id)} />
                     ${!p.phone && html` <span class="badge badge-warn" title="Sem telefone: necessário para os questionários">sem telefone</span>`}
                     ${lost(p) ? html` <span class="badge badge-red" title="Marcado como paciente perdido">🚫 perdido</span>` : isArchived(p) && html` <span class="badge" title="Mais de ${ACTIVE_DAYS} dias sem consulta e nada marcado: fora das listas e dos questionários">+${ACTIVE_DAYS} dias</span>`}
                   </td>

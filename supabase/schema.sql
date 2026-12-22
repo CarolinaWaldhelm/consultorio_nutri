@@ -240,6 +240,20 @@ create table if not exists public.text_images (
   created_at  timestamptz not null default now()
 );
 
+-- ---------- Etiquetas dos pacientes (nome + cor), para lembrar de perguntar na consulta ----------
+create table if not exists public.tags (
+  id          uuid primary key default gen_random_uuid(),
+  name        text not null check (length(name) between 1 and 40),
+  color       text not null default '#5e7f2f',
+  created_at  timestamptz not null default now()
+);
+create table if not exists public.patient_tags (
+  patient_id  uuid not null references public.patients(id) on delete cascade,
+  tag_id      uuid not null references public.tags(id) on delete cascade,
+  created_at  timestamptz not null default now(),
+  primary key (patient_id, tag_id)
+);
+
 -- ---------- Fotos de evolução do corpo (por paciente) ----------
 -- A foto fica aqui já reduzida (JPEG em data URL), como as imagens dos textos. Só a nutricionista logada lê.
 create table if not exists public.body_photos (
@@ -579,6 +593,8 @@ alter table public.recommendations enable row level security;
 alter table public.patient_recommendations enable row level security;
 alter table public.text_images enable row level security;
 alter table public.body_photos enable row level security;
+alter table public.tags enable row level security;
+alter table public.patient_tags enable row level security;
 
 drop policy if exists "dona" on public.patients;
 drop policy if exists "dona" on public.consultations;
@@ -601,6 +617,8 @@ drop policy if exists "dona" on public.recommendations;
 drop policy if exists "dona" on public.patient_recommendations;
 drop policy if exists "dona" on public.text_images;
 drop policy if exists "dona" on public.body_photos;
+drop policy if exists "dona" on public.tags;
+drop policy if exists "dona" on public.patient_tags;
 create policy "dona" on public.patients             for all to authenticated using (true) with check (true);
 create policy "dona" on public.consultations        for all to authenticated using (true) with check (true);
 create policy "dona" on public.nutrium_appointments for all to authenticated using (true) with check (true);
@@ -622,6 +640,8 @@ create policy "dona" on public.recommendations      for all to authenticated usi
 create policy "dona" on public.patient_recommendations for all to authenticated using (true) with check (true);
 create policy "dona" on public.text_images         for all to authenticated using (true) with check (true);
 create policy "dona" on public.body_photos         for all to authenticated using (true) with check (true);
+create policy "dona" on public.tags                for all to authenticated using (true) with check (true);
+create policy "dona" on public.patient_tags        for all to authenticated using (true) with check (true);
 
 grant select, insert, update, delete on public.patients, public.consultations,
   public.nutrium_appointments, public.measurements, public.ai_notes,

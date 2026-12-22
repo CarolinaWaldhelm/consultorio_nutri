@@ -1,6 +1,7 @@
 // Janela de resumo do paciente, aberta ao clicar numa consulta do calendário.
 import { html, useState, useEffect } from '../lib/preact.js';
 import { supabase, run } from '../lib/db.js';
+import { TagChips, useTags, tagsOf } from './tags.js';
 import { fmtDate, ageFrom, daysAgoLabel, OBJECTIVE_LABEL, patientCode } from '../lib/util.js';
 import { responseStats } from '../lib/questionnaires.js';
 import { Modal, Loading, go, CopyName } from './common.js';
@@ -10,6 +11,7 @@ const clip = (t, n = 400) => (t && t.length > n ? t.slice(0, n).trimEnd() + '…
 export function PatientPeek({ event, onClose }) {
   const p = event.patient;
   const [d, setD] = useState(null);
+  const tagState = useTags();
 
   useEffect(() => {
     Promise.all([
@@ -52,6 +54,7 @@ export function PatientPeek({ event, onClose }) {
         ${patientCode(p.code)}${age != null ? ` · ${age} anos` : ''} · consulta ${timeText}
         ${!p.last_consult && html` <span class="cal-badge">1ª consulta</span>`}
       </p>
+      ${tagsOf(tagState, p.id).length > 0 && html`<p style="margin-top:-4px">🏷️ <${TagChips} tags=${tagsOf(tagState, p.id)} /> <span class="muted small">lembre de perguntar</span></p>`}
       ${body}
       <div class="actions">
         <button class="btn" onClick=${onClose}>Fechar</button>

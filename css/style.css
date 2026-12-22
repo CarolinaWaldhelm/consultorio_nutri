@@ -976,3 +976,23 @@ a:hover { color: var(--primary-dark); }
 .exreq-rx .rt-h2 { font-size: 1.05rem; font-weight: 700; color: var(--rv); margin: 14px 0 4px; padding-top: 12px; border-top: 1px solid #d9d2c3; display: flex; align-items: center; gap: 8px; break-after: avoid; page-break-after: avoid; }
 .exreq-rx .rt-h2::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--rv); flex: none; }
 .exreq-rx .rt > .rt-h2:first-child { border-top: 0; padding-top: 0; margin-top: 4px; }
+/* Etiquetas dos pacientes */
+.tag-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; margin-left: 6px; }
+.tag-chip { --tag: #5e7f2f; display: inline-flex; align-items: center; gap: 5px; font-size: .78rem; font-weight: 600; line-height: 1.2; padding: 2px 9px; border-radius: 999px;
+  color: var(--tag); background: color-mix(in srgb, var(--tag) 13%, #fff); border: 1px solid color-mix(in srgb, var(--tag) 35%, #fff); white-space: nowrap; }
+.tag-chip::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--tag); }
+.tag-chips.small .tag-chip { font-size: .7rem; padding: 1px 7px; }
+.patient-tags { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+.patient-tags .tag-chips { margin-left: 0; }
+.tag-list { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 14px; }
+.tag-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tag-row.editing { background: #faf8f3; border-radius: 8px; padding: 6px 8px; }
+.tag-row.editing input { width: auto; max-width: 200px; }
+.tag-check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.tag-check input { width: auto; }
+.tag-new { border-top: 1px solid var(--border, #e6e2d8); padding-top: 10px; }
+.tag-new-row { display: flex; gap: 8px; margin: 6px 0 8px; }
+.tag-new-row input { flex: 1; }
+.tag-swatches { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.tag-swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #d9d4c7; cursor: pointer; padding: 0; }
+.tag-swatch.on { box-shadow: 0 0 0 2px var(--text, #333); }

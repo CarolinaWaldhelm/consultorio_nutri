@@ -12,6 +12,7 @@ import { copyText } from '../lib/prompts.js';
 import { BodyCard, MeasurementModal } from './body.js';
 import { CalcCard } from './calc.js';
 import { QuestionnaireCard } from './patientq.js';
+import { PatientTags } from './tags.js';
 import { LabsCard } from './labs.js';
 import { ReportModal } from './report.js';
 import { PatientRecs } from './patientrecs.js';
@@ -239,6 +240,7 @@ function Header({ patient, lastConsult, nextAppt, hasConsultations, onStart, onP
     <section class="card patient-head">
       <div class="patient-id">
         <h1>${patient.name}<${CopyName} name=${patient.name} phone=${patient.phone} patient=${patient} /><${NutriumProfile} patient=${patient} /></h1>
+        <${PatientTags} patientId=${patient.id} />
         <div class="muted">
           ${patientCode(patient.code)}
           ${age != null && html` · ${age} anos`}
