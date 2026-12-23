@@ -313,17 +313,9 @@ function ExamPicker({ patient, text, onClose, onDone, note = '', texts = [], pic
     <//>`;
 }
 
-/** Texto do encaminhamento: só o motivo é escrito por ela; o resto da folha é fixo (o artigo segue o sexo cadastrado). */
-export function referralText({ patient, reason }) {
-  const art = patient.sex === 'M' ? 'o paciente' : patient.sex === 'F' ? 'a paciente' : 'o(a) paciente';
-  return [
-    `Encaminho ${art} **${patient.name}** para avaliação médica.`,
-    '',
-    '## Motivo do encaminhamento',
-    reason.trim(),
-    '',
-    'Agradeço a atenção e fico à disposição para trocarmos informações sobre o caso.',
-  ].join('\n');
+/** Texto do encaminhamento: só o título "Motivo do encaminhamento" e o que ela escreveu (sem frases fixas, a pedido). */
+export function referralText({ reason }) {
+  return ['## Motivo do encaminhamento', reason.trim()].join('\n');
 }
 
 /** Encaminhamento médico (a pedido, só o campo do motivo); sai na mesma folha do pedido de exames, com o carimbo. */
