@@ -313,40 +313,28 @@ function ExamPicker({ patient, text, onClose, onDone, note = '', texts = [], pic
     <//>`;
 }
 
-/** Texto do encaminhamento: profissional, motivo e observações (o artigo segue o sexo cadastrado). */
-export function referralText({ patient, to, reason, extra = '' }) {
+/** Texto do encaminhamento: só o motivo é escrito por ela; o resto da folha é fixo (o artigo segue o sexo cadastrado). */
+export function referralText({ patient, reason }) {
   const art = patient.sex === 'M' ? 'o paciente' : patient.sex === 'F' ? 'a paciente' : 'o(a) paciente';
   return [
-    `Encaminho ${art} **${patient.name}** para avaliação e acompanhamento com **${to.trim() || '__________'}**.`,
+    `Encaminho ${art} **${patient.name}** para avaliação médica.`,
     '',
     '## Motivo do encaminhamento',
-    reason.trim() || '__________',
-    ...(extra.trim() ? ['', '## Observações', extra.trim()] : []),
+    reason.trim(),
     '',
     'Agradeço a atenção e fico à disposição para trocarmos informações sobre o caso.',
   ].join('\n');
 }
 
-/** Encaminhamento médico: para quem, motivo e observações; sai na mesma folha do pedido de exames, com o carimbo. */
+/** Encaminhamento médico (a pedido, só o campo do motivo); sai na mesma folha do pedido de exames, com o carimbo. */
 function ReferralForm({ patient, onClose }) {
-  const [to, setTo] = useState('');
   const [reason, setReason] = useState('');
-  const [extra, setExtra] = useState('');
-  const [date, setDate] = useState(todayISO());
-  const text = referralText({ patient, to, reason, extra });
-  async function go() { await printDocument({ patient, text, date, kicker: 'Encaminhamento', plain: true }); onClose(); }
+  async function go() { await printDocument({ patient, text: referralText({ patient, reason }), date: todayISO(), kicker: 'Encaminhamento', plain: true }); onClose(); }
   return html`
-    <p class="muted small" style="margin-top:0">Sai na mesma folha do pedido de exames (cabeçalho, assinatura e carimbo), com o título “Encaminhamento”.</p>
-    <label class="field"><span class="field-label">Encaminhar para (profissional ou especialidade)</span>
-      <input value=${to} onInput=${(e) => setTo(e.target.value)} placeholder="Ex.: Endocrinologista · Dra. Fulana (CRM 00000)" /></label>
     <label class="field"><span class="field-label">Motivo do encaminhamento</span>
       <textarea rows="4" value=${reason} onInput=${(e) => setReason(e.target.value)} placeholder="Ex.: avaliar glicemia de jejum alterada (112 mg/dL) e possível resistência à insulina"></textarea></label>
-    <label class="field"><span class="field-label">Observações (opcional)</span>
-      <textarea rows="2" value=${extra} onInput=${(e) => setExtra(e.target.value)} placeholder="Ex.: em uso de Mounjaro 5 mg desde outubro"></textarea></label>
-    <label class="field" style="max-width:200px"><span class="field-label">Data</span><input type="date" value=${date} onInput=${(e) => setDate(e.target.value)} /></label>
-    <details class="exreq-preview" open><summary>Ver como fica a folha</summary><${RichText} text=${text} /></details>
     <div class="actions">
       <button class="btn" onClick=${onClose}>Cancelar</button>
-      <button class="btn btn-primary" disabled=${!to.trim() || !reason.trim()} onClick=${go}>🖨️ Gerar PDF</button>
+      <button class="btn btn-primary" disabled=${!reason.trim()} onClick=${go}>🖨️ Gerar PDF</button>
     </div>`;
 }
