@@ -109,7 +109,7 @@ export async function saveExamState(consultation, value) {
  * Fazer o pedido (janela das caixinhas → PDF) a partir de uma pendência. Usado no painel, na tela inicial e na ficha.
  * onSaved(valor) recebe o pedido feito para salvar onde for.
  */
-export function ExamRequestFlow({ patient, consultation, note = '', onClose, onSaved }) {
+export function ExamRequestFlow({ patient, consultation, note = '', onClose, onSaved, startMode = 'exames' }) {
   const [texts, setTexts] = useState(null);
   const [pick, setPick] = useState('');
   const [error, setError] = useState(null);
@@ -122,10 +122,11 @@ export function ExamRequestFlow({ patient, consultation, note = '', onClose, onS
     onClose();
   }
   if (!texts) return null;
+  if (!chosen && startMode === 'encaminhamento') return html`<${Modal} title=${'Encaminhamento — ' + patient.name} onClose=${onClose} wide><${ReferralForm} patient=${patient} onClose=${onClose} /><//>`;
   if (!chosen) return html`<${Modal} title="Pedido de exames" onClose=${onClose}>
     <p>Crie em <a href="#/textos" onClick=${onClose}>Textos prontos</a> um texto com “exames” no título (o seu pedido de exames padrão).</p>
     ${error && html`<p class="text-warn small">${error.message || String(error)}</p>`}<//>`;
-  return html`<${ExamPicker} key=${chosen.id} patient=${patient} text=${chosen.body} note=${note} texts=${texts} pick=${chosen.id} onPick=${setPick} onClose=${onClose} onDone=${make} />`;
+  return html`<${ExamPicker} key=${chosen.id} patient=${patient} text=${chosen.body} note=${note} texts=${texts} pick=${chosen.id} onPick=${setPick} onClose=${onClose} onDone=${make} startMode=${startMode} />`;
 }
 
 /**
@@ -136,6 +137,7 @@ export function ExamRequestBlock({ consultation, patient, previous, onChange, ob
   const mine = examState(consultation);
   const [note, setNote] = useState('');
   const [doing, setDoing] = useState(false);
+  const [referring, setReferring] = useState(false);
   const pending = !!mine?.pending;
   const done = mine && !pending;
 
@@ -169,7 +171,9 @@ export function ExamRequestBlock({ consultation, patient, previous, onChange, ob
         </div>`}
       ${obs && html`<label class="exreq-obs"><span class="small muted">Observações</span>
         <${AutoText} rows=${2} value=${obs.value} onInput=${obs.onInput} placeholder="Ex.: vai mandar os exames pelo WhatsApp; faz os exames semana que vem" /></label>`}
+      <div class="exreq-ref"><button type="button" class="btn btn-sm btn-ghost" onClick=${() => setReferring(true)} title="Mesma folha do pedido de exames, com o seu carimbo">🩺 Encaminhamento médico</button></div>
       ${doing && html`<${ExamRequestFlow} patient=${patient} consultation=${consultation} note=${mine?.note || note} onClose=${() => setDoing(false)} onSaved=${(v) => onChange(v)} />`}
+      ${referring && html`<${ExamRequestFlow} startMode="encaminhamento" patient=${patient} consultation=${consultation} onClose=${() => setReferring(false)} onSaved=${(v) => onChange(v)} />`}
     </div>`;
 }
 
@@ -247,7 +251,7 @@ export function buildExamText(base, checked, extras, indication = DEFAULT_INDICA
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-function ExamPicker({ patient, text, onClose, onDone, note = '', texts = [], pick = '', onPick = () => {} }) {
+function ExamPicker({ patient, text, onClose, onDone, note = '', texts = [], pick = '', onPick = () => {}, startMode = 'exames' }) {
   const parsed = parseExamText(text);
   const items = parsed.filter((x) => x.kind === 'item');
   const indicLine = parsed.find((x) => x.kind === 'indic');
@@ -270,8 +274,16 @@ function ExamPicker({ patient, text, onClose, onDone, note = '', texts = [], pic
       <input type="checkbox" checked=${on === list.length} ref=${(el) => { if (el) el.indeterminate = on > 0 && on < list.length; }}
         onChange=${() => setMany(list, on !== list.length)} /> ${g.text} <span class="muted small">(${on}/${list.length})</span></label>`;
   };
+  // Botão no topo: alterna entre o pedido de exames e o encaminhamento médico (mesma folha, com carimbo).
+  const [mode, setMode] = useState(startMode);
+  const switcher = html`<div class="exreq-mode">
+    <button type="button" class=${mode === 'exames' ? 'on' : ''} onClick=${() => setMode('exames')}>🧪 Pedido de exames</button>
+    <button type="button" class=${mode === 'encaminhamento' ? 'on' : ''} onClick=${() => setMode('encaminhamento')}>🩺 Encaminhamento médico</button>
+  </div>`;
+  if (mode === 'encaminhamento') return html`<${Modal} title=${'Encaminhamento — ' + patient.name} onClose=${onClose} wide>${switcher}<${ReferralForm} patient=${patient} onClose=${onClose} /><//>`;
   return html`
     <${Modal} title=${'Pedido de exames — ' + patient.name} onClose=${onClose} wide>
+      ${switcher}
       <p class="muted small" style="margin-top:0">Desmarque o que este paciente não precisa e acrescente os extras. O pedido padrão (Textos prontos) não muda.</p>
       ${note && html`<div class="alert small">📝 Seu lembrete da consulta: <strong>${note}</strong></div>`}
       ${texts.length > 1 && html`<label class="field"><span class="field-label">Pedido padrão</span><select value=${pick} onChange=${(e) => onPick(e.target.value)}>${texts.map((t) => html`<option value=${t.id}>${t.title}</option>`)}</select></label>`}
@@ -299,4 +311,42 @@ function ExamPicker({ patient, text, onClose, onDone, note = '', texts = [], pic
         <button class="btn btn-primary" onClick=${() => onDone(final)}>🖨️ Gerar PDF</button>
       </div>
     <//>`;
+}
+
+/** Texto do encaminhamento: profissional, motivo e observações (o artigo segue o sexo cadastrado). */
+export function referralText({ patient, to, reason, extra = '' }) {
+  const art = patient.sex === 'M' ? 'o paciente' : patient.sex === 'F' ? 'a paciente' : 'o(a) paciente';
+  return [
+    `Encaminho ${art} **${patient.name}** para avaliação e acompanhamento com **${to.trim() || '__________'}**.`,
+    '',
+    '## Motivo do encaminhamento',
+    reason.trim() || '__________',
+    ...(extra.trim() ? ['', '## Observações', extra.trim()] : []),
+    '',
+    'Agradeço a atenção e fico à disposição para trocarmos informações sobre o caso.',
+  ].join('\n');
+}
+
+/** Encaminhamento médico: para quem, motivo e observações; sai na mesma folha do pedido de exames, com o carimbo. */
+function ReferralForm({ patient, onClose }) {
+  const [to, setTo] = useState('');
+  const [reason, setReason] = useState('');
+  const [extra, setExtra] = useState('');
+  const [date, setDate] = useState(todayISO());
+  const text = referralText({ patient, to, reason, extra });
+  async function go() { await printDocument({ patient, text, date, kicker: 'Encaminhamento', plain: true }); onClose(); }
+  return html`
+    <p class="muted small" style="margin-top:0">Sai na mesma folha do pedido de exames (cabeçalho, assinatura e carimbo), com o título “Encaminhamento”.</p>
+    <label class="field"><span class="field-label">Encaminhar para (profissional ou especialidade)</span>
+      <input value=${to} onInput=${(e) => setTo(e.target.value)} placeholder="Ex.: Endocrinologista · Dra. Fulana (CRM 00000)" /></label>
+    <label class="field"><span class="field-label">Motivo do encaminhamento</span>
+      <textarea rows="4" value=${reason} onInput=${(e) => setReason(e.target.value)} placeholder="Ex.: avaliar glicemia de jejum alterada (112 mg/dL) e possível resistência à insulina"></textarea></label>
+    <label class="field"><span class="field-label">Observações (opcional)</span>
+      <textarea rows="2" value=${extra} onInput=${(e) => setExtra(e.target.value)} placeholder="Ex.: em uso de Mounjaro 5 mg desde outubro"></textarea></label>
+    <label class="field" style="max-width:200px"><span class="field-label">Data</span><input type="date" value=${date} onInput=${(e) => setDate(e.target.value)} /></label>
+    <details class="exreq-preview" open><summary>Ver como fica a folha</summary><${RichText} text=${text} /></details>
+    <div class="actions">
+      <button class="btn" onClick=${onClose}>Cancelar</button>
+      <button class="btn btn-primary" disabled=${!to.trim() || !reason.trim()} onClick=${go}>🖨️ Gerar PDF</button>
+    </div>`;
 }

@@ -996,3 +996,7 @@ a:hover { color: var(--primary-dark); }
 .tag-swatches { display: inline-flex; gap: 6px; flex-wrap: wrap; }
 .tag-swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #d9d4c7; cursor: pointer; padding: 0; }
 .tag-swatch.on { box-shadow: 0 0 0 2px var(--text, #333); }
+.exreq-mode { display: inline-flex; gap: 0; border: 1px solid var(--border, #e6e2d8); border-radius: 999px; padding: 3px; margin: 0 0 12px; background: #faf8f3; }
+.exreq-mode button { border: 0; background: none; border-radius: 999px; padding: 6px 14px; font-size: .9rem; cursor: pointer; color: inherit; }
+.exreq-mode button.on { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.12); font-weight: 600; }
+.exreq-ref { margin-top: 6px; }
